@@ -4,7 +4,30 @@ A top-down 2D racing game whose cars learn to drive. Each car sees the track thr
 
 One Rust simulation is compiled twice: to native code for training in PyTorch, and to WebAssembly for the browser game.
 
-**Status:** planning done, milestone 0 (skeleton) is next. See [the plan](docs/PLAN.md) for the architecture, the specs and the ten milestones.
+**Status:** you can drive the first circuit yourself (milestone 1). No car has learned anything yet. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
+
+## Play
+
+<https://quosa.github.io/apex/> lists every finished milestone, and each one stays playable. It works on iPhone, iPad and desktop.
+
+| | Touch | Keyboard |
+| --- | --- | --- |
+| Steer | Slide your left thumb | ← → or A D |
+| Gas and brake | Pedals on the right | ↑ ↓ or W S |
+| Restart, change camera | Buttons | R, C |
+
+The site is published from `main`. This needs one setting, once: **Settings → Pages → Source → GitHub Actions**.
+
+## Develop
+
+You need Rust (through rustup), Node 22, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+
+```sh
+just setup
+cd web && npx playwright install chromium && cd ..
+just test
+just dev    # also prints an address to open on a phone on the same network
+```
 
 ## Run the prototype
 

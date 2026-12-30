@@ -11,3 +11,9 @@ def test_fingerprint_matches_the_shared_fixture():
     assert cases
     for case in cases:
         assert apex_sim.fingerprint(case["seed"], case["rounds"]) == case["hash"]
+
+
+def test_recorded_lap_ends_in_the_same_state():
+    lap = json.loads((FIXTURES / "lap.json").read_text())
+    assert lap["sim_version"] == apex_sim.SIM_VERSION
+    assert apex_sim.replay(lap["actions"], lap["ticks"]) == (lap["hash"], lap["laps"])

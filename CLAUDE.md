@@ -1,8 +1,8 @@
 # Apex
 Top-down racing game whose cars learn to drive with PPO.
-Plan: `docs/PLAN.md`. Work on one milestone at a time.
+Plan: `docs/PLAN.md`. Where code goes: `docs/ARCHITECTURE.md`. Work on one milestone at a time.
 
-Status: milestone 0 done. Update this line when a milestone is done.
+Status: milestones 0 and 1 done. Update this line when a milestone is done.
 
 ## Layout
 
@@ -13,6 +13,8 @@ crates/sim-wasm  wasm-bindgen binding
 train/           PPO in PyTorch, one readable file
 eval/            frozen test tracks and scoring. Do not edit without asking.
 web/             TypeScript, Vite, Canvas 2D
+fixtures/        inputs and expected hashes shared by cargo, pytest and browser tests
+versions/<id>/   frozen source of each finished milestone. Do not edit.
 docs/reference/  Python prototype for checking numbers. Do not port or extend it.
 ```
 
@@ -24,13 +26,22 @@ docs/reference/  Python prototype for checking numbers. Do not port or extend it
 - Changing the observation, the action or the physics bumps SIM_VERSION
   and makes existing policy files invalid.
 - Never train on the test-track seeds.
+- The web page must work with touch on iPhone and iPad, in both orientations.
+- When a milestone is done and committed, run `just freeze` and commit the copy.
+  Set the next id in version.json when the next milestone starts.
 
 ## Commands
-These do not exist until milestone 0 creates the justfile.
-
 ```text
 just test    cargo, pytest and browser tests, including the native/wasm hash check
 just dev     web page with live reload
+just record  records fixtures/lap.json again after a deliberate physics change
+just freeze  copies the current source to versions/<id>
+just site    builds the whole GitHub Pages site into dist/
+```
+
+Later milestones add:
+
+```text
 just train   writes runs/<name>/ with a CSV log and checkpoints
 just eval    scores a policy or the rule-based driver on the 100 test tracks
 ```

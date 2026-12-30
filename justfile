@@ -36,3 +36,8 @@ freeze:
 # Build the whole GitHub Pages site into dist/
 site:
     node scripts/build-site.mjs
+
+# Record fixtures/lap.json again after a deliberate physics change
+record:
+    cargo run --release -p apex-sim --example record_lap > target/lap.json
+    mv target/lap.json fixtures/lap.json

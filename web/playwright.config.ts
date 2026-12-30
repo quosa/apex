@@ -10,6 +10,7 @@ const webkit = process.env.APEX_WEBKIT
 
 export default defineConfig({
   testDir: "tests",
+  fullyParallel: true,
   use: { baseURL: "http://localhost:4173", trace: "off" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
