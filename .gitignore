@@ -11,3 +11,6 @@ runs/*
 docs/reference/*.pt
 docs/reference/*.json
 .claude/settings.local.json
+.pytest_cache/
+test-results/
+playwright-report/
