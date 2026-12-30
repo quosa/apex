@@ -1,0 +1,5 @@
+[
+  { "seed": 0, "rounds": 1000, "hash": "9a8beca1b351d655" },
+  { "seed": 1, "rounds": 1000, "hash": "0bb8e01685d42012" },
+  { "seed": 4294967295, "rounds": 10000, "hash": "ed0b5e77ece79f3e" }
+]
