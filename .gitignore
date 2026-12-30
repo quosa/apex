@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+pkg/
+.venv/
+__pycache__/
+*.so
+.DS_Store
+runs/*
+!runs/LOG.md
+docs/reference/*.pt
+docs/reference/*.json
+.claude/settings.local.json
