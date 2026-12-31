@@ -18,7 +18,7 @@ Whoever drives a car produces the same thing: an `Action { steer, pedal }`, both
 
 - **`World` always holds a list of cars**, even when there is one. Milestone 8 adds contact between them and milestone 9 adds a grid.
 - **`CarSpec` belongs to each car.** Power and grip are data, so the ±20% variation in milestone 9 needs no new physics.
-- **A generated track is just its seed**, a 32-bit number. The page offers 1 to 9999, and milestone 3 has to pick its test seeds outside that range. Corners are measured between neighbouring road segments; the prototype measured smoothed tangents, which let corners down to 6 m radius past its 10 m limit.
+- **A generated track is just its seed**, a 32-bit number. The page offers 1 to 9999, and the test tracks are 1000000 to 1000099. Corners are measured between neighbouring road segments; the prototype measured smoothed tangents, which let corners down to 6 m radius past its 10 m limit.
 - **A replay is the track plus the actions.** Ghosts, regression tests and the native/wasm check all use it. It also lets milestones 4 to 6 show trained cars in the browser before the network itself runs there in milestone 7.
 
 Positive steering is a left turn (counter-clockwise, y up), as in the prototype. The web page converts from "right is positive" in one place, `crates/sim/src/assist.rs`.
@@ -34,10 +34,10 @@ State is `f64`. Actions, observations and network weights are `f32`, because tha
 | Milestone | Core | Outside the core |
 | --- | --- | --- |
 | 2 Rays | `observe.rs`, `rng.rs`, `track/generate.rs` | web: debug overlay layer |
-| 3 Rule-based driver | `drivers/rule.rs`: observation → action | `eval/` seeds, a "watch the bot" switch |
+| 3 Rule-based driver | `drivers.rs`: observation → action | `eval/` seeds, a "watch the bot" switch |
 | 4 Gym | none | `sim-py`: a batch of Worlds stepped in parallel, `eval/` script |
 | 5, 6 Learning | none | `train/`, a replay page for the results |
-| 7 Policy | `drivers/policy.rs`: forward pass | web: generations and ghost screens |
+| 7 Policy | `policy.rs`: forward pass | web: generations and ghost screens |
 | 8 Pack | `contact.rs`, 42-number observation | `train/`: league |
 | 9 Race | `race.rs`: laps, standings, grid | web: race and spectator screens |
 
@@ -96,3 +96,13 @@ versions/m1/                    frozen full source of milestone 1
 Record the last two again with `just record` after a deliberate change to the simulation, together with a new `SIM_VERSION`.
 
 CI runs the browser tests in Chromium and in WebKit, the engine behind Safari on iPhone and iPad.
+
+### The test tracks
+
+`eval/test_tracks.json` lists the 100 tracks that judge every driver, each with a hash. A test fails if a change to the generator alters one of them. Nothing may train on them.
+
+| Driver | Finished | Average lap |
+| --- | --- | --- |
+| Rule-based | 99 of 100 | 42.79 s |
+
+The rule-based driver leaves track 1000065.
