@@ -292,11 +292,18 @@ pub fn policy_mean<'py>(
         return Err(PyValueError::new_err(text));
     }
     let seen = seen.as_array();
-    let mut answers = Array2::zeros((seen.nrows(), 2));
-    for (row, mut answer) in seen.rows().into_iter().zip(answers.rows_mut()) {
-        let [steer, pedal] = policy.mean(&std::array::from_fn(|i| row[i]));
-        answer[0] = steer;
-        answer[1] = pedal;
-    }
+    let answers = py.detach(|| {
+        let mut answers = Array2::zeros((seen.nrows(), 2));
+        answers
+            .as_slice_mut()
+            .expect("a new array is contiguous")
+            .par_chunks_mut(2)
+            .enumerate()
+            .with_min_len(CHUNK)
+            .for_each(|(car, answer)| {
+                answer.copy_from_slice(&policy.mean(&std::array::from_fn(|i| seen[[car, i]])));
+            });
+        answers
+    });
     Ok(answers.into_pyarray(py))
 }

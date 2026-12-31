@@ -2,27 +2,26 @@ import { clock, startLoop } from "../loop";
 import { Camera, type Screen, showAll, wrap } from "../render/camera";
 import { drawCar } from "../render/car";
 import { trackPainter } from "../render/track";
-import { type CarView, readCars, readCarSize, readTrack, type Sim, type Swarm } from "../sim";
+import { seedInAddress } from "../address";
+import { type CarView, loadLearned, readCars, readCarSize, readTrack, type Sim, type Swarm } from "../sim";
 import template from "./learn.html?raw";
 
 /** Written by train/stages.py. */
 interface Learning {
-  sim_version: number;
   cars: number;
   seed: number;
   stages: Stage[];
 }
 
-/** The policy at one moment of its training, and what its crowd achieves. */
+/** The policy at one moment of its training, and what it achieves on tracks new to it. */
 interface Stage {
   decisions: number;
   /** Hours the cars had driven by then, all together. */
   hours: number;
   /** Share of a lap the average car gets. */
   reached: number;
-  finished: number;
-  /** Ticks of the fastest lap in the crowd, or null. */
-  best_lap: number | null;
+  /** Lap time compared with the rule-based driver, -0.2 for 20% shorter. Null if few finish. */
+  against_rule: number | null;
   policy: number[];
 }
 
@@ -31,10 +30,7 @@ const COLOUR = "#ffc83d";
 const PAUSE = 2;
 
 export async function learnScreen(app: HTMLElement, sim: Sim) {
-  const answer = await fetch("./learning.json");
-  if (!answer.ok) throw new Error(`the training data did not load (${answer.status})`);
-  const learning = (await answer.json()) as Learning;
-  if (learning.sim_version !== sim.version) throw new Error("the training data is for another version");
+  const learning: Learning = await loadLearned("learning.json");
   const { stages } = learning;
 
   app.innerHTML = template;
@@ -42,7 +38,8 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
   const canvas = find<HTMLCanvasElement>("canvas");
   const ctx = canvas.getContext("2d", { alpha: false })!;
 
-  const game = sim.newGame(null);
+  const seed = seedInAddress();
+  const game = sim.newGame(seed);
   const track = readTrack(game);
   const paintTrack = trackPainter(track);
   const size = readCarSize(game);
@@ -60,7 +57,7 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
   const bars = stages.map((stage, i) => {
     const bar = document.createElement("button");
     bar.type = "button";
-    const result = stage.best_lap === null ? percent(stage.reached) : seconds(stage.best_lap);
+    const result = stage.against_rule === null ? percent(stage.reached) : `−${percent(-stage.against_rule)}`;
     bar.setAttribute("aria-label", `Stage ${i + 1}: ${result}`);
     const fill = document.createElement("span");
     fill.className = "fill";
@@ -77,7 +74,7 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
     index = next;
     swarm?.free();
     const stage = stages[index]!;
-    swarm = sim.newSwarm(stage.policy, learning.cars, learning.seed);
+    swarm = sim.newSwarm(seed, stage.policy, learning.cars, learning.seed);
     now = before = readCars(swarm);
     leader = 0;
     over = false;
@@ -176,7 +173,7 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
     camera.reset(now[leader]!, screen);
   };
   find("camera").addEventListener("click", toggleCamera);
-  find("drive").addEventListener("click", () => (location.hash = ""));
+  find("drive").addEventListener("click", () => (location.hash = seed === null ? "" : `track=${seed}`));
   addEventListener("keydown", (event) => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === "KeyC") toggleCamera();
@@ -185,15 +182,11 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
   });
   new ResizeObserver(resize).observe(canvas);
 
-  const bot = sim.ruleLap(null);
+  const bot = sim.ruleLap(seed);
   find("bot").textContent = bot === null ? "–" : clock(bot / sim.ticksPerSecond);
   resize();
   start(0);
   startLoop(sim.ticksPerSecond, tick, draw);
-
-  function seconds(ticks: number) {
-    return (ticks / sim.ticksPerSecond).toFixed(1);
-  }
 
   // For the browser tests.
   return {

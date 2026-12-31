@@ -35,6 +35,25 @@ pub fn rule_lap(seed: Option<u32>) -> Option<u32> {
     apex_sim::drive_lap(track(seed), CarSpec::default(), apex_sim::rule_based)
 }
 
+/// A driver that learned, from the numbers in driver.json.
+#[wasm_bindgen]
+pub struct Driver(Policy);
+
+#[wasm_bindgen]
+impl Driver {
+    #[wasm_bindgen(constructor)]
+    pub fn new(policy: Vec<f32>) -> Result<Self, JsError> {
+        Policy::new(policy)
+            .map(Self)
+            .ok_or_else(|| JsError::new("not a valid policy"))
+    }
+
+    /// Ticks it needs for a lap from a standing start, if it finishes one.
+    pub fn lap(&self, seed: Option<u32>) -> Option<u32> {
+        apex_sim::drive_lap(track(seed), CarSpec::default(), |seen| self.0.act(seen))
+    }
+}
+
 /// A world plus a recording of what was done in it.
 #[wasm_bindgen]
 pub struct Game {
@@ -72,6 +91,15 @@ impl Game {
     pub fn control_by_rule(&mut self) {
         if self.world.decides_next() {
             let action = apex_sim::rule_based(&self.world.observe(0));
+            self.world.set_action(0, action);
+        }
+    }
+
+    /// Lets a learned driver set the controls.
+    #[wasm_bindgen(js_name = controlByDriver)]
+    pub fn control_by_driver(&mut self, driver: &Driver) {
+        if self.world.decides_next() {
+            let action = driver.0.act(&self.world.observe(0));
             self.world.set_action(0, action);
         }
     }
@@ -177,17 +205,22 @@ fn fields(world: &World) -> Vec<f64> {
     world.cars().iter().flat_map(fields).collect()
 }
 
-/// Many cars on the circuit that share one learned policy.
+/// Many cars on one track that share one learned policy.
 #[wasm_bindgen]
 pub struct Swarm(Crowd);
 
 #[wasm_bindgen]
 impl Swarm {
     #[wasm_bindgen(constructor)]
-    pub fn new(policy: Vec<f32>, cars: usize, seed: u32) -> Result<Self, JsError> {
+    pub fn new(
+        track_seed: Option<u32>,
+        policy: Vec<f32>,
+        cars: usize,
+        seed: u32,
+    ) -> Result<Self, JsError> {
         let policy = Policy::new(policy).ok_or_else(|| JsError::new("not a valid policy"))?;
         Ok(Self(Crowd::new(
-            Track::circuit(),
+            track(track_seed),
             policy,
             cars,
             seed.into(),

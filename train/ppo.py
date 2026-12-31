@@ -1,7 +1,8 @@
 """Teaches cars to drive with PPO (proximal policy optimisation).
 
-  just train                 trains on the circuit with seeds 0, 1 and 2
-  python train/ppo.py 0      one seed
+  just train                       trains for any track with seeds 0, 1 and 2
+  python train/ppo.py any 0        one seed
+  python train/ppo.py circuit 0    the same on the circuit alone, with 3 million decisions
 
 256 cars drive at the same time and share one network, the policy. In every update each
 car makes 128 decisions. What led to more reward than expected becomes more likely, and
@@ -16,6 +17,7 @@ import argparse
 import csv
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import apex_sim
@@ -28,7 +30,22 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
 from evaluate import evaluate  # noqa: E402
 
-CIRCUIT = [None]
+
+@dataclass
+class Course:
+    """What to train on, and what to look at during the training."""
+
+    train: list[int | None]  # seeds of tracks; None is the hand-drawn circuit
+    check: list[int | None]
+    decisions: int
+    score_every: int  # updates
+
+
+CIRCUIT = Course([None], [None], 3_000_000, 1)
+# The generator turns half of its tracks around. The page offers tracks 1 to 9999, so all
+# those are new to the driver, and so are the tracks it is checked on. The 100 test tracks
+# are for train/judge.py alone.
+ANY = Course(list(range(20_001, 20_301)), list(range(30_001, 30_101)), 9_000_000, 5)
 
 CARS = 256
 DECISIONS = 128  # per car and update
@@ -43,7 +60,11 @@ FIRST_LOG_STD = -0.5
 
 METRES_PER_REWARD = 3.3
 CRASH_PENALTY = 5.0
+# Times the square of how far the requested steering is from the present steering, both on
+# a scale from -1 to 1. Without it the cars jerk the wheel all the time.
+STEERING_COST = 0.5
 SCORED_CARS = 64
+STEERING = 14  # its place in the observation
 
 
 def network(outputs: int, last_gain: float) -> nn.Sequential:
@@ -103,7 +124,10 @@ def drive(gym, learner):
         choice = learner.actions(seen)
         action = choice.sample()
         progress, crashed, timed_out = gym.step(action.numpy())
+        # The observation holds the steering angle, so a car can see what it will be charged.
+        turn = action[:, 0].clamp(-1, 1) - seen[:, STEERING]
         reward = torch.from_numpy(progress / METRES_PER_REWARD - CRASH_PENALTY * crashed).float()
+        reward -= STEERING_COST * turn.square()
         # A crash ends the reward. A time-out only ends the attempt: the car would have
         # driven on, so it is owed the reward that was still expected.
         if timed_out.any():
@@ -143,27 +167,37 @@ def improve(learner, optimiser, batch):
 
 
 @torch.no_grad()
-def score(learner, track):
-    """From a standing start: the driver at its best, and 64 cars that vary as in training."""
-    best = evaluate(lambda seen: learner.drive(torch.from_numpy(seen)).numpy(), [track])
-    noise = torch.Generator().manual_seed(0)  # apart from the training's random numbers
+def score(learner, tracks):
+    """From a standing start: the driver at its best, and one that varies as in training.
+
+    The answers come from Rust, as in the game. PyTorch's differ in the last digits, and at
+    the limit that is enough for another lap time.
+    """
+    numbers = learner.policy().tolist()
+    best = evaluate(lambda seen: apex_sim.policy_mean(numbers, seen), tracks)
+    rule = evaluate(apex_sim.rule_based, tracks)
+    noise = np.random.default_rng(0)  # apart from the training's random numbers
+    spread = learner.log_std.exp().numpy()
 
     def varied(seen):
-        mean = learner.drive(torch.from_numpy(seen))
-        return (mean + learner.log_std.exp() * torch.randn(mean.shape, generator=noise)).numpy()
+        mean = apex_sim.policy_mean(numbers, seen)
+        return mean + spread * noise.standard_normal(mean.shape, dtype=np.float32)
 
-    crowd = evaluate(varied, [track] * SCORED_CARS)
+    crowd = evaluate(varied, tracks * -(-SCORED_CARS // len(tracks)))
+    any_lap, both = best.finished.any(), (best.finished & rule.finished).any()
     return {
-        "lap_time": round(float(best.seconds[0]), 3) if best.finished[0] else "",
-        "laps_driven": round(float(best.laps_driven[0]), 3),
+        "finished": round(float(best.finished.mean()), 3),
+        "laps_driven": round(float(best.laps_driven.mean()), 3),
+        "lap_time": round(float(np.nanmean(best.seconds)), 3) if any_lap else "",
+        "against_rule": round(best.lap_time_against(rule), 4) if both else "",
         "crowd_finished": round(float(crowd.finished.mean()), 3),
         "crowd_laps_driven": round(float(crowd.laps_driven.mean()), 3),
     }
 
 
-def train(seed: int, decisions: int, folder: Path, tracks=CIRCUIT):
+def train(seed: int, decisions: int, folder: Path, course: Course = CIRCUIT):
     torch.manual_seed(seed)
-    gym = apex_sim.Gym(tracks, cars=CARS, seed=seed)
+    gym = apex_sim.Gym(course.train, cars=CARS, seed=seed)
     learner = Learner()
     optimiser = torch.optim.Adam(learner.parameters(), LEARNING_RATE, eps=1e-5)
     updates = decisions // (CARS * DECISIONS)
@@ -178,10 +212,11 @@ def train(seed: int, decisions: int, folder: Path, tracks=CIRCUIT):
                 "update": update,
                 "decisions": update * CARS * DECISIONS,
                 "seconds": round(time.perf_counter() - started, 1),
-                **score(learner, tracks[0]),
                 "spread": round(learner.log_std.exp().mean().item(), 3),
                 "reward": "",
             }
+            scored = update % course.score_every == 0 or update == updates
+            scores = score(learner, course.check) if scored else {}
             if update < updates:
                 for group in optimiser.param_groups:
                     group["lr"] = LEARNING_RATE * (1 - update / updates)
@@ -190,21 +225,24 @@ def train(seed: int, decisions: int, folder: Path, tracks=CIRCUIT):
                 improve(learner, optimiser, batch)
                 policies.append(learner.policy())
             if log is None:
-                log = csv.DictWriter(file, row)
+                log = csv.DictWriter(file, [*row, *scores])
                 log.writeheader()
-            log.writerow(row)
+            log.writerow(row | scores)
             file.flush()
-            if update % 10 == 0 or update == updates:
-                print(f"seed {seed}", row, flush=True)
+            if scored and (update % 10 == 0 or update == updates):
+                print(f"seed {seed}", row | scores, flush=True)
     np.save(folder / "policies.npy", np.stack(policies))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("course", choices=["any", "circuit"])
     parser.add_argument("seed", type=int)
-    parser.add_argument("--decisions", type=int, default=3_000_000)
-    parser.add_argument("--name", default="circuit")
+    parser.add_argument("--decisions", type=int)
+    parser.add_argument("--name")
     args = parser.parse_args()
     # The network is tiny. More threads only wait for each other.
     torch.set_num_threads(1)
-    train(args.seed, args.decisions, ROOT / "runs" / f"{args.name}-{args.seed}")
+    course = {"any": ANY, "circuit": CIRCUIT}[args.course]
+    folder = ROOT / "runs" / f"{args.name or args.course}-{args.seed}"
+    train(args.seed, args.decisions or course.decisions, folder, course)

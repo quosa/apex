@@ -9,7 +9,8 @@ import { Marks } from "../render/marks";
 import { minimap } from "../render/minimap";
 import { drawRays } from "../render/rays";
 import { trackPainter } from "../render/track";
-import { type CarView, type Game, readCars, readCarSize, readTrack, type Seed, type Sim } from "../sim";
+import { seedInAddress } from "../address";
+import { type CarView, type Driver, type Game, readCars, readCarSize, readTrack, type Seed, type Sim } from "../sim";
 import template from "./drive.html?raw";
 
 const CAR_COLOUR = "#ffc83d";
@@ -18,10 +19,14 @@ const bestKey = (seed: Seed) => `apex:${version.id}:best:${seed ?? "circuit"}`;
 /** Generated tracks offered to players are numbered 1 to this. */
 const PLAYER_TRACKS = 9999;
 
+/** Who is at the wheel: the player, the rule-based driver or the learned one. */
+type Pilot = "player" | "bot" | "ai";
+
 type Phase = "ready" | "driving" | "paused" | "crashed";
 
 export function driveScreen(app: HTMLElement, sim: Sim) {
   app.innerHTML = template;
+  app.dataset.driver = "player";
   const find = <T extends HTMLElement>(name: string) => app.querySelector<T>(`[data-${name}]`)!;
   const canvas = find<HTMLCanvasElement>("canvas");
   const ctx = canvas.getContext("2d", { alpha: false })!;
@@ -36,8 +41,10 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   const size = readCarSize(game);
   const camera = new Camera();
   let showRays = false;
-  let botDrives = false;
+  let pilot: Pilot = "player";
   let botLap: number | null = null;
+  let ai: Driver | null = null;
+  let aiLap: number | null = null;
 
   let marks = new Marks();
   let now: CarView = readCars(game)[0]!;
@@ -67,7 +74,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
         keys ? "Press ↑ to go. ← → steer, ↓ brakes." : "Press Gas to go. Slide your left thumb to steer.",
       ],
       paused: ["Paused", ""],
-      crashed: [botDrives ? "The bot left the track" : "Off the track", ""],
+      crashed: [{ player: "Off the track", bot: "The bot left the track", ai: "The AI left the track" }[pilot], ""],
       driving: ["", ""],
     };
     const [title, hint] = texts[phase];
@@ -78,10 +85,11 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("resume").hidden = phase !== "paused";
     find("new-track").hidden = phase === "paused";
     find("circuit").hidden = phase === "paused" || seed === null;
-    find("watch").hidden = phase === "paused";
-    find("learn").hidden = phase !== "ready" || seed !== null;
+    find("watch").hidden = phase === "paused" || ai === null;
+    find("learn").hidden = phase !== "ready";
     app.dataset.phase = phase;
-    find("watching").hidden = !botDrives || phase !== "driving";
+    find("watching").hidden = pilot === "player" || phase !== "driving";
+    find("pilot").textContent = pilot === "ai" ? "The AI is driving" : "The bot is driving";
   }
 
   function setPhase(next: Phase) {
@@ -89,10 +97,10 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     showMessage();
   }
 
-  /** Puts the car back on the line, with the player or the bot at the wheel. */
-  function restart(withBot = false) {
-    botDrives = withBot;
-    app.dataset.driver = withBot ? "bot" : "player";
+  /** Puts the car back on the line. */
+  function restart(next: Pilot = "player") {
+    pilot = next;
+    app.dataset.driver = pilot;
     game.free();
     game = sim.newGame(seed);
     marks = new Marks();
@@ -101,7 +109,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     for (const source of sources) source.release();
     find("last").textContent = "–";
     camera.reset(now, screen);
-    setPhase(withBot ? "driving" : "ready");
+    setPhase(pilot === "player" ? "ready" : "driving");
   }
 
   function chooseTrack(next: Seed) {
@@ -112,7 +120,11 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     paintTrack = trackPainter(readTrack(game));
     paintMap = minimap(map, readTrack(game));
     best = readBest(seed);
+    timeDrivers();
+  }
+  function timeDrivers() {
     botLap = sim.ruleLap(seed);
+    aiLap = ai?.lap(seed) ?? null;
     showTimes();
   }
   const newTrack = () => chooseTrack(1 + Math.floor(Math.random() * PLAYER_TRACKS));
@@ -122,7 +134,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     if ((phase === "ready" || phase === "paused") && pedal > 0) setPhase("driving");
     if (phase !== "driving") return;
 
-    if (botDrives) game.controlByRule();
+    if (pilot === "bot") game.controlByRule();
+    else if (pilot === "ai") game.controlByDriver(ai!);
     else game.control(stick, pedal);
     game.tick();
     before = now;
@@ -138,7 +151,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   }
 
   function finishLap(ticks: number) {
-    const isBest = !botDrives && (best === null || ticks < best);
+    const isBest = pilot === "player" && (best === null || ticks < best);
     if (isBest) {
       best = ticks;
       store(bestKey(seed), String(ticks));
@@ -153,6 +166,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("best").textContent = best === null ? "–" : time(best);
     find("best").classList.toggle("beaten", best !== null && botLap !== null && best < botLap);
     find("bot").textContent = botLap === null ? "–" : time(botLap);
+    find("ai").textContent = aiLap === null ? "–" : time(aiLap);
   };
 
   let screen: Screen = { width: 0, height: 0, pixelRatio: 1 };
@@ -213,8 +227,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   find("again").addEventListener("click", () => restart());
   find("restart").addEventListener("click", () => restart());
   find("resume").addEventListener("click", () => setPhase("driving"));
-  find("watch").addEventListener("click", () => restart(true));
-  find("learn").addEventListener("click", () => (location.hash = "learn"));
+  find("watch").addEventListener("click", () => restart("ai"));
+  find("learn").addEventListener("click", () => (location.hash = seed === null ? "learn" : `learn=${seed}`));
   find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
   find("circuit").addEventListener("click", () => chooseTrack(null));
@@ -226,7 +240,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
       event.preventDefault();
       restart();
     }
-    if (event.code === "KeyB") restart(!botDrives);
+    if (event.code === "KeyB") restart(pilot === "bot" ? "player" : "bot");
+    if (event.code === "KeyA" && ai) restart(pilot === "ai" ? "player" : "ai");
     if (event.code === "KeyC") toggleCamera();
     if (event.code === "KeyV") toggleRays();
     if (event.code === "KeyN") newTrack();
@@ -237,8 +252,16 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   new ResizeObserver(resize).observe(canvas);
 
   useTouch(matchMedia("(any-pointer: coarse)").matches);
-  botLap = sim.ruleLap(seed);
-  showTimes();
+  timeDrivers();
+  // The game does not wait for this file, and works without it.
+  sim.loadDriver().then(
+    (driver) => {
+      ai = driver;
+      timeDrivers();
+      showMessage();
+    },
+    (error) => console.error(error),
+  );
   resize();
   startLoop(sim.ticksPerSecond, tick, draw);
 
@@ -246,7 +269,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   return {
     snapshot: () => ({
       phase,
-      botDrives,
+      pilot,
       seed,
       ticks: game.now(),
       hash: game.hash(),
@@ -255,13 +278,6 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
       pixelsPerMetre: camera.scale,
     }),
   };
-}
-
-/** Reads a track number from an address that ends in #track=123. */
-function seedInAddress(): Seed {
-  const number = /^#track=(\d{1,10})$/.exec(location.hash)?.[1];
-  const seed = Number(number);
-  return number !== undefined && seed < 2 ** 32 ? seed : null;
 }
 
 const readBest = (seed: Seed) => Number(readStored(bestKey(seed))) || null;

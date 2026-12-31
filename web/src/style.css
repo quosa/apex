@@ -237,7 +237,7 @@ button[aria-pressed="true"] {
   visibility: hidden;
 }
 
-[data-driver="bot"] .touch {
+#app:not([data-driver="player"]) .touch {
   display: none;
 }
 

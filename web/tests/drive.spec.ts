@@ -4,7 +4,7 @@ import { WIDE_TEXT } from "./wide";
 
 interface Snapshot {
   phase: string;
-  botDrives: boolean;
+  pilot: string;
   seed: number | null;
   ticks: number;
   hash: string;
@@ -273,25 +273,32 @@ test("the rays overlay shows what the car sees", async ({ page }) => {
   await expect(senses).toBeHidden();
 });
 
-test("the bot can be watched, laps in its announced time, and hands the car back", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 480, height: 270 });
-  const announced = await page.locator("[data-bot]").textContent();
-  expect(announced).toMatch(/^[01]:\d\d\.\d\d$/);
+for (const [pilot, key, text] of [["bot", "b", "The bot is driving"], ["ai", "a", "The AI is driving"]] as const) {
+  test(`the ${pilot} can be watched, laps in its announced time, and hands the car back`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 480, height: 270 });
+    // A track that nothing was trained on.
+    await page.evaluate(() => (location.hash = "track=7"));
+    await expect(page.getByRole("heading", { name: "Track 7" })).toBeVisible();
+    await expect(page.locator("[data-ai]")).not.toHaveText("–");
+    const announced = await page.locator(`[data-${pilot}]`).textContent();
+    expect(announced).toMatch(/^[01]:\d\d\.\d\d$/);
 
-  await page.getByRole("button", { name: "Watch bot" }).click();
-  await expect(page.getByText("The bot is driving")).toBeVisible();
-  for (let frame = 0; frame < 700; frame++) {
-    if ((await page.locator("[data-last]").textContent()) !== "–") break;
-    await page.clock.fastForward(90);
-  }
-  await expect(page.locator("[data-last]")).toHaveText(announced!);
-  await expect(page.locator("[data-best]")).toHaveText("–");
+    if (pilot === "ai") await page.getByRole("button", { name: "Watch AI" }).click();
+    else await page.keyboard.press(key);
+    await expect(page.getByText(text)).toBeVisible();
+    for (let frame = 0; frame < 700; frame++) {
+      if ((await page.locator("[data-last]").textContent()) !== "–") break;
+      await page.clock.fastForward(90);
+    }
+    await expect(page.locator("[data-last]")).toHaveText(announced!);
+    await expect(page.locator("[data-best]")).toHaveText("–");
 
-  await page.getByRole("button", { name: "Drive yourself" }).click();
-  await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
-  expect((await snapshot(page)).botDrives).toBe(false);
-});
+    await page.getByRole("button", { name: "Drive yourself" }).click();
+    await expect(page.getByRole("heading", { name: "Track 7" })).toBeVisible();
+    expect((await snapshot(page)).pilot).toBe("player");
+  });
+}
 
 test("the road stays wide enough to read on a phone held sideways in Safari", async ({ page }) => {
   await page.setViewportSize({ width: 870, height: 287 });

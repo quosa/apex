@@ -40,14 +40,32 @@ class ParkedGym:
         pass
 
 
-def test_a_time_out_is_owed_the_expected_reward_and_a_crash_is_not():
+def test_a_time_out_is_owed_the_expected_reward_and_a_crash_is_not(monkeypatch):
     torch.manual_seed(0)
     learner = ppo.Learner()
     with torch.no_grad():
         learner.value[-1].bias.fill_(2.0)  # with nothing in sight it expects 2
+    monkeypatch.setattr(ppo, "STEERING_COST", 0)
     rewards = {crashed: ppo.drive(ParkedGym(crashed), learner)[1] for crashed in (True, False)}
     assert rewards[True] == pytest.approx(-5)
     assert rewards[False] == pytest.approx(0.99 * 2)
+
+
+def test_steering_costs_what_it_moves():
+    torch.manual_seed(0)
+    learner = ppo.Learner()
+    batch, reward = ppo.drive(ParkedGym(crashed=True), learner)
+    actions = batch[1]
+    cost = 0.5 * actions[:, 0].clamp(-1, 1).square().mean().item()
+    assert cost > 0
+    assert reward == pytest.approx(-5 - cost)
+
+
+def test_the_tracks_for_training_and_checking_are_new_to_the_judge():
+    test_tracks = set(range(1_000_000, 1_000_100))
+    train, check = set(ppo.ANY.train), set(ppo.ANY.check)
+    assert (len(train), len(check)) == (300, 100)
+    assert not (train & check or train & test_tracks or check & test_tracks)
 
 
 def test_rust_and_pytorch_drive_the_same():
