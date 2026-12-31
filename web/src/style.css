@@ -365,7 +365,7 @@ button[aria-pressed="true"] {
 }
 
 /* Short upright screens, such as an iPhone 6 in Safari: just above the pedals. */
-@media (max-width: 30rem) and (max-height: 40rem) {
+@media (max-width: 30rem) and (max-height: 45rem) {
   .message {
     top: auto;
     bottom: calc(var(--bottom) + 8.5rem);

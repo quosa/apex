@@ -113,7 +113,7 @@ test("the page pauses when it loses focus", async ({ page }) => {
 for (const text of ["normal", "wide"]) {
   test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
     if (text === "wide") {
-      await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" });
+      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" });
     }
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
