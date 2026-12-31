@@ -1,0 +1,379 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #3f6b45;
+  color: #fff;
+  --panel: rgb(18 24 28 / 0.72);
+  --accent: #ffc83d;
+  --top: max(env(safe-area-inset-top), 0.75rem);
+  --right: max(env(safe-area-inset-right), 0.75rem);
+  --bottom: max(env(safe-area-inset-bottom), 1rem);
+  --left: max(env(safe-area-inset-left), 0.75rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  --stick-width: 10rem;
+  --pedal-width: 5rem;
+  /* A thumb must never scroll, zoom, select text or open a menu. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Readouts */
+
+.hud {
+  position: absolute;
+  inset: var(--top) var(--right) auto var(--left);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud button {
+  pointer-events: auto;
+  font-size: 0.875rem;
+  padding: 0 0.75rem;
+}
+
+.left {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.senses {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 0.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.senses dd {
+  margin: 0;
+  min-width: 2.75rem;
+  text-align: right;
+  font-weight: 600;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #1c1f23;
+}
+
+.times,
+.senses,
+.speed {
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--panel);
+}
+
+.times {
+  display: grid;
+  font-size: 0.875rem;
+}
+
+.times strong {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.times .record,
+.times .beaten {
+  color: var(--accent);
+}
+
+.speed {
+  min-width: 6.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.speed strong {
+  font-size: 1.5rem;
+}
+
+.corner {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+}
+
+.buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.map {
+  width: 6.9rem;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+/* Messages */
+
+.message {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  width: max-content;
+  max-width: min(22rem, 80vw);
+  transform: translate(-50%, -50%);
+  padding: 1rem 1.5rem;
+  border-radius: 0.8rem;
+  background: rgb(18 24 28 / 0.86);
+  text-align: center;
+  pointer-events: none;
+}
+
+.message h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.message p {
+  margin: 0.35rem 0 0;
+}
+
+.message p:empty {
+  display: none;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.message button {
+  background: rgb(255 255 255 / 0.18);
+  pointer-events: auto;
+}
+
+.message button.main {
+  background: var(--accent);
+  color: #1c1f23;
+}
+
+.watching {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  transform: translateX(-50%);
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-radius: 0.8rem;
+  background: var(--panel);
+}
+
+.watching button {
+  background: var(--accent);
+  color: #1c1f23;
+}
+
+/* Touch controls */
+
+.touch {
+  position: absolute;
+  inset: 0;
+}
+
+[data-input="keys"] .stick-base,
+[data-input="keys"] .pedal {
+  visibility: hidden;
+}
+
+[data-driver="bot"] .touch {
+  display: none;
+}
+
+.stick-area {
+  position: absolute;
+  inset: 25% 50% 0 0;
+}
+
+.stick-base {
+  position: absolute;
+  left: calc(var(--left) + var(--stick-width) / 2);
+  top: calc(100% - var(--bottom) - 4rem);
+  width: var(--stick-width);
+  height: 4.5rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgb(255 255 255 / 0.45);
+  border-radius: 2.25rem;
+  background: rgb(18 24 28 / 0.3);
+}
+
+.stick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.75);
+  /* The knob stays inside the base; the thumb travels a little further. */
+  transform: translate(calc(-50% + var(--stick, 0) * (var(--stick-width) / 2 - 2rem)), -50%);
+}
+
+.stick-base.held .stick-knob {
+  background: var(--accent);
+}
+
+.pedals {
+  position: absolute;
+  inset: 40% 0 0 50%;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 0 calc(var(--right) + 0.25rem) var(--bottom) 0;
+}
+
+.pedal {
+  display: grid;
+  place-items: center;
+  width: var(--pedal-width);
+  height: 6.5rem;
+  border: 2px solid rgb(255 255 255 / 0.45);
+  border-radius: 1rem;
+  background: rgb(18 24 28 / 0.45);
+  font-weight: 600;
+}
+
+.pedal.gas {
+  height: 8rem;
+}
+
+.pedal.held {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1c1f23;
+}
+
+.pedal.brake.held {
+  background: #e5533d;
+  border-color: #e5533d;
+  color: #fff;
+}
+
+/* On a phone held upright, the row has to fit in 375px. */
+@media (max-width: 30rem) {
+  .buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .speed {
+    display: grid;
+    min-width: 4rem;
+  }
+
+  .speed strong {
+    line-height: 1.2;
+  }
+
+  .map {
+    width: 5.5rem;
+  }
+
+  /* Hangs below the times without widening their column. */
+  .left {
+    position: relative;
+  }
+
+  .senses {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    width: max-content;
+  }
+
+  /* Clear of the buttons and the map above it. */
+  .message {
+    top: 55%;
+  }
+
+  #app {
+    --stick-width: 8.5rem;
+    --pedal-width: 4.25rem;
+  }
+
+  .pedals {
+    gap: 0.5rem;
+  }
+}
+
+/* Short upright screens, such as an iPhone 6 in Safari: just above the pedals. */
+@media (max-width: 30rem) and (max-height: 40rem) {
+  .message {
+    top: auto;
+    bottom: calc(var(--bottom) + 8.5rem);
+    transform: translateX(-50%);
+    max-width: 94vw;
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* Phones held sideways: below the buttons, and between the readouts and the map. */
+@media (min-width: 30.01rem) and (max-height: 30rem) {
+  .message {
+    top: calc(var(--top) + 3.25rem);
+    max-width: max(15rem, min(22rem, 100vw - 24rem));
+    transform: translateX(-50%);
+    padding: 0.75rem 1rem;
+  }
+}
