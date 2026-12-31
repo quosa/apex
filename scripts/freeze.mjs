@@ -6,6 +6,7 @@ import { join } from "node:path";
 // What a version needs to build and test itself.
 const SOURCE = [
   "crates",
+  "eval",
   "fixtures",
   "web",
   "Cargo.toml",

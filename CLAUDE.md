@@ -2,7 +2,7 @@
 Top-down racing game whose cars learn to drive with PPO.
 Plan: `docs/PLAN.md`. Where code goes: `docs/ARCHITECTURE.md`. Work on one milestone at a time.
 
-Status: milestones 0 to 2 done. Update this line when a milestone is done.
+Status: milestones 0 to 3 done. Update this line when a milestone is done.
 
 ## Layout
 
@@ -25,8 +25,9 @@ docs/reference/  Python prototype for checking numbers. Do not port or extend it
 - Physics 60 Hz, decisions 15 Hz. Both are constants in crates/sim.
 - Changing the observation, the action or the physics bumps SIM_VERSION
   and makes existing policy files invalid.
-- Never train on the test-track seeds.
+- Never train on the test-track seeds, 1000000 to 1000099.
 - The web page must work with touch on iPhone and iPad, in both orientations.
+  The smallest supported screen is an iPhone 6 (375 x 667).
 - When a milestone is done and committed, run `just freeze` and commit the copy.
   Set the next id in version.json when the next milestone starts.
 

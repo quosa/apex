@@ -128,7 +128,8 @@ button[aria-pressed="true"] {
   line-height: 1.2;
 }
 
-.times .record {
+.times .record,
+.times .beaten {
   color: var(--accent);
 }
 
@@ -205,6 +206,25 @@ button[aria-pressed="true"] {
   color: #1c1f23;
 }
 
+.watching {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  transform: translateX(-50%);
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-radius: 0.8rem;
+  background: var(--panel);
+}
+
+.watching button {
+  background: var(--accent);
+  color: #1c1f23;
+}
+
 /* Touch controls */
 
 .touch {
@@ -215,6 +235,10 @@ button[aria-pressed="true"] {
 [data-input="keys"] .stick-base,
 [data-input="keys"] .pedal {
   visibility: hidden;
+}
+
+[data-driver="bot"] .touch {
+  display: none;
 }
 
 .stick-area {
@@ -287,7 +311,7 @@ button[aria-pressed="true"] {
   color: #fff;
 }
 
-/* On a phone held upright, the row has to fit in as little as 320px. */
+/* On a phone held upright, the row has to fit in 375px. */
 @media (max-width: 30rem) {
   .buttons {
     flex-direction: column;
@@ -333,12 +357,13 @@ button[aria-pressed="true"] {
   }
 }
 
-/* The smallest phones: just above the pedals. */
+/* Short upright screens, such as an iPhone 6 in Safari: just above the pedals. */
 @media (max-width: 30rem) and (max-height: 40rem) {
   .message {
     top: auto;
     bottom: calc(var(--bottom) + 8.5rem);
     transform: translateX(-50%);
+    max-width: 94vw;
     padding: 0.75rem 1rem;
   }
 }

@@ -36,6 +36,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   const size = readCarSize(game);
   const camera = new Camera();
   let showRays = false;
+  let botDrives = false;
+  let botLap: number | null = null;
 
   let marks = new Marks();
   let now: CarView = readCars(game)[0]!;
@@ -64,8 +66,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
         seed === null ? "The circuit" : `Track ${seed}`,
         keys ? "Press ↑ to go. ← → steer, ↓ brakes." : "Press Gas to go. Slide your left thumb to steer.",
       ],
-      paused: ["Paused", keys ? "Press ↑ to continue." : "Press Gas to continue."],
-      crashed: ["Off the track", ""],
+      paused: ["Paused", ""],
+      crashed: [botDrives ? "The bot left the track" : "Off the track", ""],
       driving: ["", ""],
     };
     const [title, hint] = texts[phase];
@@ -73,8 +75,11 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("title").textContent = title;
     find("hint").textContent = hint;
     find("again").hidden = phase !== "crashed";
+    find("resume").hidden = phase !== "paused";
     find("new-track").hidden = phase === "paused";
     find("circuit").hidden = phase === "paused" || seed === null;
+    find("watch").hidden = phase === "paused";
+    find("watching").hidden = !botDrives || phase !== "driving";
   }
 
   function setPhase(next: Phase) {
@@ -82,7 +87,10 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     showMessage();
   }
 
-  function restart() {
+  /** Puts the car back on the line, with the player or the bot at the wheel. */
+  function restart(withBot = false) {
+    botDrives = withBot;
+    app.dataset.driver = withBot ? "bot" : "player";
     game.free();
     game = sim.newGame(seed);
     marks = new Marks();
@@ -91,7 +99,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     for (const source of sources) source.release();
     find("last").textContent = "–";
     camera.reset(now, screen);
-    setPhase("ready");
+    setPhase(withBot ? "driving" : "ready");
   }
 
   function chooseTrack(next: Seed) {
@@ -102,7 +110,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     paintTrack = trackPainter(readTrack(game));
     paintMap = minimap(map, readTrack(game));
     best = readBest(seed);
-    showBest();
+    botLap = sim.ruleLap(seed);
+    showTimes();
   }
   const newTrack = () => chooseTrack(1 + Math.floor(Math.random() * PLAYER_TRACKS));
 
@@ -111,7 +120,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     if ((phase === "ready" || phase === "paused") && pedal > 0) setPhase("driving");
     if (phase !== "driving") return;
 
-    game.control(stick, pedal);
+    if (botDrives) game.controlByRule();
+    else game.control(stick, pedal);
     game.tick();
     before = now;
     now = readCars(game)[0]!;
@@ -126,14 +136,14 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   }
 
   function finishLap(ticks: number) {
-    const isBest = best === null || ticks < best;
+    const isBest = !botDrives && (best === null || ticks < best);
     if (isBest) {
       best = ticks;
       store(bestKey(seed), String(ticks));
     }
     find("last").textContent = time(ticks);
     find("last").classList.toggle("record", isBest);
-    showBest();
+    showTimes();
   }
 
   const time = (ticks: number) => {
@@ -141,8 +151,10 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     const minutes = Math.floor(seconds / 60);
     return `${minutes}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
   };
-  const showBest = () => {
+  const showTimes = () => {
     find("best").textContent = best === null ? "–" : time(best);
+    find("best").classList.toggle("beaten", best !== null && botLap !== null && best < botLap);
+    find("bot").textContent = botLap === null ? "–" : time(botLap);
   };
 
   let screen: Screen = { width: 0, height: 0, pixelRatio: 1 };
@@ -200,8 +212,11 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     camera.reset(now, screen);
   };
 
-  find("again").addEventListener("click", restart);
-  find("restart").addEventListener("click", restart);
+  find("again").addEventListener("click", () => restart());
+  find("restart").addEventListener("click", () => restart());
+  find("resume").addEventListener("click", () => setPhase("driving"));
+  find("watch").addEventListener("click", () => restart(true));
+  find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
   find("circuit").addEventListener("click", () => chooseTrack(null));
   find("rays").addEventListener("click", toggleRays);
@@ -212,6 +227,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
       event.preventDefault();
       restart();
     }
+    if (event.code === "KeyB") restart(!botDrives);
     if (event.code === "KeyC") toggleCamera();
     if (event.code === "KeyV") toggleRays();
     if (event.code === "KeyN") newTrack();
@@ -222,7 +238,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   new ResizeObserver(resize).observe(canvas);
 
   useTouch(matchMedia("(any-pointer: coarse)").matches);
-  showBest();
+  botLap = sim.ruleLap(seed);
+  showTimes();
   resize();
   startLoop(sim.ticksPerSecond, tick, draw);
 
@@ -230,6 +247,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   return {
     snapshot: () => ({
       phase,
+      botDrives,
       seed,
       ticks: game.now(),
       hash: game.hash(),

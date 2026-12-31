@@ -3,6 +3,7 @@ import type { CarView, Sim } from "../src/sim";
 
 interface Snapshot {
   phase: string;
+  botDrives: boolean;
   seed: number | null;
   ticks: number;
   hash: string;
@@ -103,6 +104,8 @@ test("the page pauses when it loses focus", async ({ page }) => {
   await driveUntil(page, (now) => now.phase === "driving");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  expect((await snapshot(page)).phase).toBe("driving");
 });
 
 // Fonts differ between devices, so the layout needs room for wider text.
@@ -114,7 +117,8 @@ for (const text of ["normal", "wide"]) {
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
-    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
+    // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
+    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [375, 667], [375, 553], [1180, 820]] as const) {
       await page.setViewportSize({ width, height });
       for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
         const box = (await page.locator(`[data-${name}]`).boundingBox())!;
@@ -141,7 +145,7 @@ for (const text of ["normal", "wide"]) {
 
 test("touch: a full lap can be driven, timed and saved as the best", async ({ page }) => {
   test.setTimeout(120_000);
-  // The page clock runs faster than real time; every tick and frame still happens.
+  // The page clock runs faster than real time. Every tick happens, with one frame per decision.
   await page.setViewportSize({ width: 480, height: 270 });
   await finger(page, "pedals", "pointerdown", 400, 200, 1);
   await finger(page, "stick", "pointerdown", 100, 200, 2);
@@ -171,7 +175,7 @@ test("touch: a full lap can be driven, timed and saved as the best", async ({ pa
       send("stick", 2, 100 + 56 * slide);
       send("pedals", 1, car.speed < target ? 470 : 250);
     });
-    await page.clock.runFor(1000 / 15);
+    await page.clock.fastForward(1000 / 15);
   }
 
   const last = await lapsDone();
@@ -215,4 +219,24 @@ test("the rays overlay shows what the car sees", async ({ page }) => {
   await expect(page.locator("[data-progress]")).toHaveText(/^[1-9]%$/);
   await page.getByRole("button", { name: "Rays" }).click();
   await expect(senses).toBeHidden();
+});
+
+test("the bot can be watched, laps in its announced time, and hands the car back", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 480, height: 270 });
+  const announced = await page.locator("[data-bot]").textContent();
+  expect(announced).toMatch(/^[01]:\d\d\.\d\d$/);
+
+  await page.getByRole("button", { name: "Watch bot" }).click();
+  await expect(page.getByText("The bot is driving")).toBeVisible();
+  for (let frame = 0; frame < 700; frame++) {
+    if ((await page.locator("[data-last]").textContent()) !== "–") break;
+    await page.clock.fastForward(90);
+  }
+  await expect(page.locator("[data-last]")).toHaveText(announced!);
+  await expect(page.locator("[data-best]")).toHaveText("–");
+
+  await page.getByRole("button", { name: "Drive yourself" }).click();
+  await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
+  expect((await snapshot(page)).botDrives).toBe(false);
 });

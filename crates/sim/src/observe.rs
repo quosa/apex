@@ -22,7 +22,7 @@ pub const RAY_ANGLES: [f64; RAY_COUNT] = {
 /// The rays, then speed, steering angle and the share of grip in use.
 pub const OBSERVATION_SIZE: usize = RAY_COUNT + 3;
 /// m/s that counts as 1 in the observation.
-const SPEED_SCALE: f64 = 50.0;
+pub const SPEED_SCALE: f64 = 50.0;
 
 /// Metres to the nearest track edge along each of `RAY_ANGLES`.
 pub fn rays(track: &Track, state: &CarState) -> [f64; RAY_COUNT] {

@@ -1,5 +1,5 @@
 // The only file that touches the wasm module.
-import init, { fingerprint, Game, rayAngles, simVersion, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
+import init, { fingerprint, Game, rayAngles, ruleLap, simVersion, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
 
 export type { Game };
 /** The number of a generated track, or null for the hand-drawn circuit. */
@@ -39,6 +39,7 @@ export async function loadSim() {
     ticksPerSecond: ticksPerSecond(),
     rayAngles: Array.from(rayAngles()),
     fingerprint,
+    ruleLap: (seed: Seed) => ruleLap(seed) ?? null,
     newGame: (seed: Seed) => new Game(seed),
     replay: (seed: Seed, actions: ArrayLike<number>, ticks: number) =>
       Game.replay(seed, Float32Array.from(actions), ticks),

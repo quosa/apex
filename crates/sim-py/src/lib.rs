@@ -1,5 +1,5 @@
 //! Python binding. Translation only; behaviour belongs in `apex-sim`.
-use ::apex_sim::{CarSpec, Track, World};
+use ::apex_sim::{CarSpec, Track, World, drive_lap, rule_based};
 use pyo3::prelude::*;
 
 #[pymodule(name = "apex_sim")]
@@ -31,5 +31,11 @@ mod module {
         let world = World::new(Track::generate(seed), CarSpec::default());
         let hash = format!("{:016x}", world.track().hash());
         (hash, world.observe(0).to_vec())
+    }
+
+    /// Ticks the rule-based driver needs for a lap from a standing start, or None if it fails.
+    #[pyfunction]
+    fn rule_lap(seed: u32) -> Option<u32> {
+        drive_lap(Track::generate(seed), CarSpec::default(), rule_based)
     }
 }
