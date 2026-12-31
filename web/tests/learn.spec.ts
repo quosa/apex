@@ -14,6 +14,18 @@ interface Snapshot {
 declare const apex: { sim: Sim; snapshot(): Snapshot };
 const snapshot = (page: Page) => page.evaluate(() => apex.snapshot());
 
+/**
+ * Lets the cars drive until `done`, for at most 20 seconds of their time. Every tick
+ * happens, but only one frame in 90 ms is drawn: WebKit draws slowly on CI.
+ */
+async function watchUntil(page: Page, done: (now: Snapshot) => boolean) {
+  for (let frame = 0; frame < 222; frame++) {
+    if (done(await snapshot(page))) return;
+    await page.clock.fastForward(90);
+  }
+  throw new Error("Never happened.");
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install();
   await page.goto("/#learn");
@@ -50,14 +62,16 @@ test("the drivers of all three training runs lap as in the native build", async 
 });
 
 test("the stages play one after the other, and a tap chooses one", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 480, height: 270 });
   await expect(page.getByText("Stage 1 of 9")).toBeVisible();
   await expect(page.locator("[data-practice]")).toHaveText("none");
-  for (let i = 0; i < 100 && (await snapshot(page)).stage === 0; i++) await page.clock.runFor(200);
+  await watchUntil(page, (now) => now.stage === 1);
   await expect(page.getByText("Stage 2 of 9")).toBeVisible();
 
   await page.getByRole("button", { name: /^Stage 9/ }).click();
   await expect(page.locator("[data-practice]")).toHaveText("55 hours");
-  for (let i = 0; i < 50 && (await snapshot(page)).ticks < 120; i++) await page.clock.runFor(100);
+  await watchUntil(page, (now) => now.ticks >= 120);
   const { cars, reached } = await snapshot(page);
   expect(cars).toHaveLength(64);
   expect(new Set(cars.map((car) => car.x)).size).toBe(64);
