@@ -18,6 +18,17 @@ pub fn fingerprint(seed: u32, rounds: u32) -> String {
     hex(apex_sim::fingerprint(seed, rounds))
 }
 
+/// Radians from the car's nose, from right to left.
+#[wasm_bindgen(js_name = rayAngles)]
+pub fn ray_angles() -> Vec<f64> {
+    apex_sim::RAY_ANGLES.to_vec()
+}
+
+/// The generated track with this seed, or the hand-drawn circuit without one.
+fn track(seed: Option<u32>) -> Track {
+    seed.map_or_else(Track::circuit, Track::generate)
+}
+
 /// A world plus a recording of what the player did in it.
 #[wasm_bindgen]
 pub struct Game {
@@ -28,18 +39,17 @@ pub struct Game {
 #[wasm_bindgen]
 impl Game {
     #[wasm_bindgen(constructor)]
-    #[allow(clippy::new_without_default)]
-    pub fn new() -> Self {
+    pub fn new(seed: Option<u32>) -> Self {
         Self {
-            world: World::new(Track::circuit(), CarSpec::default()),
+            world: World::new(track(seed), CarSpec::default()),
             recording: Vec::new(),
         }
     }
 
     /// Repeats a recording and returns the world it ends in.
-    pub fn replay(actions: Vec<f32>, ticks: u32) -> Self {
+    pub fn replay(seed: Option<u32>, actions: Vec<f32>, ticks: u32) -> Self {
         Self {
-            world: apex_sim::replay(Track::circuit(), CarSpec::default(), &actions, ticks),
+            world: apex_sim::replay(track(seed), CarSpec::default(), &actions, ticks),
             recording: actions,
         }
     }
@@ -100,6 +110,31 @@ impl Game {
 
     pub fn hash(&self) -> String {
         hex(self.world.hash())
+    }
+
+    #[wasm_bindgen(js_name = trackHash)]
+    pub fn track_hash(&self) -> String {
+        hex(self.world.track().hash())
+    }
+
+    /// Metres to the nearest edge along each of `rayAngles`, from the player's car.
+    pub fn rays(&self) -> Vec<f64> {
+        apex_sim::rays(self.world.track(), &self.world.cars()[0].state).to_vec()
+    }
+
+    /// The numbers a driver would get.
+    pub fn observation(&self) -> Vec<f32> {
+        self.world.observe(0).to_vec()
+    }
+
+    /// Metres the player has driven along the centreline since the start.
+    pub fn distance(&self) -> f64 {
+        self.world.cars()[0].distance
+    }
+
+    #[wasm_bindgen(js_name = trackLength)]
+    pub fn track_length(&self) -> f64 {
+        self.world.track().length
     }
 
     /// Track outlines as x, y pairs.

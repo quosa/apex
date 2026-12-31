@@ -1,5 +1,5 @@
 //! Python binding. Translation only; behaviour belongs in `apex-sim`.
-use ::apex_sim::{CarSpec, Track};
+use ::apex_sim::{CarSpec, Track, World};
 use pyo3::prelude::*;
 
 #[pymodule(name = "apex_sim")]
@@ -23,5 +23,13 @@ mod module {
             format!("{:016x}", world.hash()),
             world.cars()[0].laps.clone(),
         )
+    }
+
+    /// The hash of a generated track, and what a car sees on its start line.
+    #[pyfunction]
+    fn generated_track(seed: u32) -> (String, Vec<f32>) {
+        let world = World::new(Track::generate(seed), CarSpec::default());
+        let hash = format!("{:016x}", world.track().hash());
+        (hash, world.observe(0).to_vec())
     }
 }

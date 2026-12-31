@@ -11,14 +11,23 @@
 </div>
 
 <div class="hud">
-  <div class="times">
-    <strong data-lap>0:00.00</strong>
-    <span>Last <b data-last>–</b></span>
-    <span>Best <b data-best>–</b></span>
+  <div class="left">
+    <div class="times">
+      <strong data-lap>0:00.00</strong>
+      <span>Last <b data-last>–</b></span>
+      <span>Best <b data-best>–</b></span>
+    </div>
+    <dl class="senses" data-senses hidden>
+      <dt>Lap</dt><dd data-progress></dd>
+      <dt>Speed</dt><dd data-seen-speed></dd>
+      <dt>Steering</dt><dd data-seen-steer></dd>
+      <dt>Grip used</dt><dd data-seen-grip></dd>
+    </dl>
   </div>
   <div class="speed"><strong data-speed>0</strong> km/h</div>
   <div class="corner">
     <div class="buttons">
+      <button type="button" data-rays title="Show what the car sees (V)" aria-pressed="false">Rays</button>
       <button type="button" data-camera title="Change camera (C)">Camera</button>
       <button type="button" data-restart title="Restart (R)">Restart</button>
     </div>
@@ -29,5 +38,9 @@
 <div class="message" data-message role="status">
   <h1 data-title></h1>
   <p data-hint></p>
-  <button type="button" data-again>Try again</button>
+  <div class="choices">
+    <button type="button" class="main" data-again>Try again</button>
+    <button type="button" data-new-track title="New track (N)">New track</button>
+    <button type="button" data-circuit>Circuit</button>
+  </div>
 </div>

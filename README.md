@@ -4,7 +4,7 @@ A top-down 2D racing game whose cars learn to drive. Each car sees the track thr
 
 One Rust simulation is compiled twice: to native code for training in PyTorch, and to WebAssembly for the browser game.
 
-**Status:** you can drive the first circuit yourself (milestone 1). No car has learned anything yet. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
+**Status:** you can drive random tracks and see what the car sees (milestone 2). No car has learned anything yet. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
 
 ## Play
 
@@ -15,6 +15,10 @@ One Rust simulation is compiled twice: to native code for training in PyTorch, a
 | Steer | Slide your left thumb | ← → or A D |
 | Gas and brake | Pedals on the right | ↑ ↓ or W S |
 | Restart, change camera | Buttons | R, C |
+| Show the car's rays | Rays button | V |
+| New random track | Button before the start or after a crash | N |
+
+The address holds the track number (`#track=123`), so a link opens the same track for someone else.
 
 The site is published from `main`. This needs one setting, once: **Settings → Pages → Source → GitHub Actions**.
 

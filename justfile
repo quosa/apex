@@ -37,7 +37,8 @@ freeze:
 site:
     node scripts/build-site.mjs
 
-# Record fixtures/lap.json again after a deliberate physics change
+# Record the lap and track fixtures again after a deliberate change to the simulation
 record:
     cargo run --release -p apex-sim --example record_lap > target/lap.json
-    mv target/lap.json fixtures/lap.json
+    cargo run --release -p apex-sim --example record_tracks > target/tracks.json
+    mv target/lap.json target/tracks.json fixtures/

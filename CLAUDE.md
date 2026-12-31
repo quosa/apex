@@ -2,7 +2,7 @@
 Top-down racing game whose cars learn to drive with PPO.
 Plan: `docs/PLAN.md`. Where code goes: `docs/ARCHITECTURE.md`. Work on one milestone at a time.
 
-Status: milestones 0 and 1 done. Update this line when a milestone is done.
+Status: milestones 0 to 2 done. Update this line when a milestone is done.
 
 ## Layout
 
@@ -34,7 +34,7 @@ docs/reference/  Python prototype for checking numbers. Do not port or extend it
 ```text
 just test    cargo, pytest and browser tests, including the native/wasm hash check
 just dev     web page with live reload
-just record  records fixtures/lap.json again after a deliberate physics change
+just record  records the lap and track fixtures again after a deliberate simulation change
 just freeze  copies the current source to versions/<id>
 just site    builds the whole GitHub Pages site into dist/
 ```
