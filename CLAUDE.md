@@ -27,6 +27,7 @@ docs/reference/  Python prototype for checking numbers. Do not port or extend it
   and makes existing policy files invalid.
 - Never train on the test-track seeds.
 - The web page must work with touch on iPhone and iPad, in both orientations.
+  The smallest supported screen is an iPhone 6 (375 x 667).
 - When a milestone is done and committed, run `just freeze` and commit the copy.
   Set the next id in version.json when the next milestone starts.
 

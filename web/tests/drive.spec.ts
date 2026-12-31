@@ -117,7 +117,8 @@ for (const text of ["normal", "wide"]) {
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
-    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
+    // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
+    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [375, 667], [375, 553], [1180, 820]] as const) {
       await page.setViewportSize({ width, height });
       for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
         const box = (await page.locator(`[data-${name}]`).boundingBox())!;

@@ -311,7 +311,7 @@ button[aria-pressed="true"] {
   color: #fff;
 }
 
-/* On a phone held upright, the row has to fit in as little as 320px. */
+/* On a phone held upright, the row has to fit in 375px. */
 @media (max-width: 30rem) {
   .buttons {
     flex-direction: column;
@@ -357,7 +357,7 @@ button[aria-pressed="true"] {
   }
 }
 
-/* The smallest phones: just above the pedals. */
+/* Short upright screens, such as an iPhone 6 in Safari: just above the pedals. */
 @media (max-width: 30rem) and (max-height: 40rem) {
   .message {
     top: auto;
@@ -365,11 +365,6 @@ button[aria-pressed="true"] {
     transform: translateX(-50%);
     max-width: 94vw;
     padding: 0.75rem 1rem;
-  }
-
-  .message button {
-    padding: 0 0.6rem;
-    font-size: 0.875rem;
   }
 }
 
