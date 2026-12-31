@@ -143,6 +143,16 @@ button[aria-pressed="true"] {
   font-size: 1.5rem;
 }
 
+.speed .gap {
+  display: block;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.speed .gap[hidden] {
+  display: none;
+}
+
 .corner {
   display: grid;
   justify-items: end;
@@ -350,7 +360,8 @@ button[aria-pressed="true"] {
   }
 
   .message button {
-    padding: 0 0.75rem;
+    padding: 0 0.65rem;
+    font-size: 0.875rem;
   }
 
   #app {
@@ -369,12 +380,16 @@ button[aria-pressed="true"] {
     top: auto;
     bottom: calc(var(--bottom) + 8.5rem);
     transform: translateX(-50%);
-    padding: 0.75rem;
+    padding: 0.5rem;
   }
 
-  /* So that three buttons fit in one row, and the message stays below the map. */
-  .message p,
-  .message button {
+  /* So that five buttons fit in two rows, and the message stays below the map. */
+  .message h1 {
+    font-size: 1.25rem;
+  }
+
+  .message p {
+    margin-top: 0.1rem;
     font-size: 0.875rem;
   }
 
@@ -384,6 +399,7 @@ button[aria-pressed="true"] {
 
   .message .choices {
     gap: 0.25rem;
+    margin-top: 0.4rem;
   }
 }
 
@@ -399,6 +415,11 @@ button[aria-pressed="true"] {
 
   .message .choices {
     margin-top: 0.5rem;
+  }
+
+  .message button {
+    padding: 0 0.65rem;
+    font-size: 0.875rem;
   }
 
   /* The car is low on the screen; the stick's corner is free while the bot drives. */

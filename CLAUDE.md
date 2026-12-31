@@ -2,7 +2,7 @@
 Top-down racing game whose cars learn to drive with PPO.
 Plan: `docs/PLAN.md`. Where code goes: `docs/ARCHITECTURE.md`. Work on one milestone at a time.
 
-Status: milestones 0 to 6 done. Update this line when a milestone is done.
+Status: milestones 0 to 7 done. Update this line when a milestone is done.
 
 ## Layout
 

@@ -18,4 +18,7 @@ def test_the_learned_driver_finishes_the_test_tracks_and_is_faster_than_the_rule
     learned = evaluate(lambda seen: apex_sim.policy_mean(driver["policy"], seen), seeds)
     rule = evaluate(apex_sim.rule_based, seeds)
     assert learned.finished.sum() >= 98
+    # The browser test compares its laps with the same file.
+    laps = json.loads((ROOT / "fixtures/driver_laps.json").read_text())
+    assert (laps["tracks"], laps["ticks"]) == (seeds, learned.ticks.tolist())
     assert learned.lap_time_against(rule) <= -0.15

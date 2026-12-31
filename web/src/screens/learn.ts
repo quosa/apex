@@ -1,5 +1,5 @@
 import { clock, startLoop } from "../loop";
-import { Camera, type Screen, showAll, wrap } from "../render/camera";
+import { between, Camera, type Screen, showAll } from "../render/camera";
 import { drawCar } from "../render/car";
 import { trackPainter } from "../render/track";
 import { seedInAddress } from "../address";
@@ -126,17 +126,9 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
     if (now.length) camera.reset(now[leader]!, screen);
   }
 
-  function draw(between: number, seconds: number) {
-    const mix = over ? 1 : between;
-    const cars = now.map((car, i) => {
-      const was = before[i]!;
-      return {
-        ...car,
-        x: was.x + (car.x - was.x) * mix,
-        y: was.y + (car.y - was.y) * mix,
-        heading: was.heading + wrap(car.heading - was.heading) * mix,
-      };
-    });
+  function draw(progress: number, seconds: number) {
+    const mix = over ? 1 : progress;
+    const cars = now.map((car, i) => between(before[i]!, car, mix));
     if (follow) {
       camera.apply(ctx, cars[leader]!, screen, seconds);
       paintTrack(ctx);

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import type { CarView, Sim } from "../src/sim";
+import driverLaps from "../../fixtures/driver_laps.json" with { type: "json" };
+import type { Ghost } from "../src/race";
+import type { CarView, Driver, Sim } from "../src/sim";
 import { WIDE_TEXT } from "./wide";
 
 interface Snapshot {
@@ -11,8 +13,9 @@ interface Snapshot {
   actions: number[];
   car: CarView;
   pixelsPerMetre: number;
+  ghost: { car: CarView; gap: number } | null;
 }
-declare const apex: { sim: Sim; snapshot(): Snapshot };
+declare const apex: { sim: Sim; snapshot(): Snapshot; newGhost(seed: number, driver: Driver): Ghost };
 
 const snapshot = (page: Page) => page.evaluate(() => apex.snapshot());
 
@@ -157,6 +160,10 @@ for (const text of ["normal", "wide"]) {
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
+    // The fullest screen: a generated track, with a race against the learned driver.
+    await page.evaluate(() => (location.hash = "track=7"));
+    await page.getByRole("button", { name: "Race AI" }).click();
+    await expect(page.locator("[data-gap]")).toBeVisible();
 
     const parts = ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"];
     for (const [width, height] of SCREENS) {
@@ -195,10 +202,11 @@ for (const text of ["normal", "wide"]) {
   });
 }
 
-test("touch: a full lap can be driven, timed and saved as the best", async ({ page }) => {
+test("touch: a full lap can be driven, timed, saved as the best and compared with the ghost", async ({ page }) => {
   test.setTimeout(120_000);
   // The page clock runs faster than real time. Every tick happens, with one frame per decision.
   await page.setViewportSize({ width: 480, height: 270 });
+  await page.getByRole("button", { name: "Race AI" }).click();
   await finger(page, "pedals", "pointerdown", 400, 200, 1);
   await finger(page, "stick", "pointerdown", 100, 200, 2);
 
@@ -233,6 +241,11 @@ test("touch: a full lap can be driven, timed and saved as the best", async ({ pa
   const last = await lapsDone();
   expect(last, (await snapshot(page)).phase).toMatch(/^[01]:\d\d\.\d\d$/);
   await expect(page.locator("[data-best]")).toHaveText(last!);
+  const seconds = (text: string) => Number(text.split(":")[0]) * 60 + Number(text.split(":")[1]);
+  const behind = seconds(last!) - seconds((await page.locator("[data-ai]").textContent())!);
+  const result = /^Lost by (\d+\.\d\d) s$/.exec((await page.locator("[data-gap]").textContent())!);
+  // Three rounded numbers.
+  expect(Math.abs(Number(result?.[1]) - behind)).toBeLessThan(0.02);
   await page.goto("/");
   await expect(page.locator("[data-best]")).toHaveText(last!);
 });
@@ -299,6 +312,65 @@ for (const [pilot, key, text] of [["bot", "b", "The bot is driving"], ["ai", "i"
     expect((await snapshot(page)).pilot).toBe("player");
   });
 }
+
+test("the learned driver laps the test tracks in the times of the evaluation script", async ({ page }) => {
+  const laps = await page.evaluate(async (tracks) => {
+    const driver = await apex.sim.loadDriver();
+    return tracks.map((track) => driver.lap(track) ?? 0);
+  }, driverLaps.tracks);
+  expect(laps).toHaveLength(100);
+  expect(laps).toEqual(driverLaps.ticks);
+});
+
+test("race: the ghost starts with the player, pulls away and laps in its announced time", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 480, height: 270 });
+  const gap = page.locator("[data-gap]");
+  await expect(gap).toBeHidden();
+  await page.getByRole("button", { name: "Race AI" }).click();
+  await expect(gap).toHaveText("Race the AI");
+  // It waits on the line for as long as the player does.
+  await page.clock.fastForward(90);
+  const { ghost, car } = await snapshot(page);
+  expect(ghost!.car).toEqual(car);
+
+  await page.keyboard.down("ArrowUp");
+  await driveUntil(page, (now) => now.ticks > 12);
+  await page.keyboard.up("ArrowUp");
+  await driveUntil(page, (now) => now.ghost!.gap < -60);
+  await expect(gap).toHaveText(/^\d+\.\d s behind$/);
+  expect((await snapshot(page)).ghost!.car.crashed).toBe(false);
+
+  await page.getByRole("button", { name: "Restart" }).click();
+  const again = await snapshot(page);
+  expect(again.ghost!.gap).toBe(0);
+  expect(again.ghost!.car).toEqual(again.car);
+  await page.getByRole("button", { name: "Drive alone" }).click();
+  await expect(gap).toBeHidden();
+  expect((await snapshot(page)).ghost).toBeNull();
+});
+
+test("race: the gap is the time between the two cars, ahead and behind", async ({ page }) => {
+  // The learned driver against itself, one started later: the gap is the delay, either way round.
+  const gaps = await page.evaluate(async () => {
+    const driver = await apex.sim.loadDriver();
+    const drive = (game: ReturnType<Sim["newGame"]>) => (game.controlByDriver(driver), game.tick());
+    const player = apex.sim.newGame(7);
+    const early = apex.sim.newGame(7);
+    for (let i = 0; i < 90; i++) drive(early);
+    const [behind, ahead] = [apex.newGhost(7, driver), apex.newGhost(7, driver)];
+    for (let i = 0; i < 1200; i++) {
+      if (i >= 90) drive(player);
+      behind.tick(player.distance());
+      ahead.tick(early.distance());
+      drive(early);
+    }
+    return [behind.gap, ahead.gap];
+  });
+  expect(gaps[0]).toBe(-90);
+  expect(gaps[1]).toBeGreaterThanOrEqual(88);
+  expect(gaps[1]).toBeLessThanOrEqual(90);
+});
 
 test("the road stays wide enough to read on a phone held sideways in Safari", async ({ page }) => {
   await page.setViewportSize({ width: 870, height: 287 });

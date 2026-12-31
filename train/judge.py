@@ -4,8 +4,8 @@
 
 The moment is chosen by the check tracks in the log: the shortest laps among the moments that
 finish at least 99.5% of them, or the most reliable moment if none does. The test tracks have no say in it, so their result is what to expect on a new track.
-The best run by the same measure goes to web/public/driver.json, which the game loads, and to
-the tests. Lap times are from Rust.
+The best run by the same measure goes to web/public/driver.json, which the game loads. Its laps
+go to fixtures/driver_laps.json, so the browser can be checked against them. Lap times are from Rust.
 """
 
 import argparse
@@ -49,6 +49,13 @@ def judge(run: Path, seeds: list[int], rule) -> tuple:
     return (missed, against), run.name, update, policy
 
 
+def write_laps(policy: list[float], seeds: list[int]):
+    """Ticks per lap, 0 for a track the driver does not finish."""
+    laps = evaluate(lambda seen: apex_sim.policy_mean(policy, seen), seeds).ticks.tolist()
+    content = {"sim_version": apex_sim.SIM_VERSION, "tracks": seeds, "ticks": laps}
+    (ROOT / "fixtures/driver_laps.json").write_text(json.dumps(content) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("runs", type=Path, nargs="+")
@@ -59,6 +66,7 @@ def main():
     content = {"sim_version": apex_sim.SIM_VERSION, "run": run, "update": update, "policy": policy}
     path = ROOT / "web/public/driver.json"
     path.write_text(json.dumps(content, separators=(",", ":")) + "\n")
+    write_laps(policy, seeds)
     print(f"{run} goes to {path.relative_to(ROOT)}")
 
 

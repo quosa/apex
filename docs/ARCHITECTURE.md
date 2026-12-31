@@ -37,7 +37,7 @@ State is `f64`. Actions, observations and network weights are `f32`, because tha
 | 3 Rule-based driver | `drivers.rs`: observation → action | `eval/` seeds, a "watch the bot" switch |
 | 4 Gym | `track/grid.rs`: fast rays | `sim-py/src/gym.rs`: a batch of Worlds stepped in parallel, `eval/evaluate.py` |
 | 5, 6 Learning | `policy.rs`: forward pass, `crowd.rs`: many cars with one policy | `train/`, `web/src/screens/learn.ts` |
-| 7 Policy | none | web: ghost screen |
+| 7 Ghost race | none | `web/src/race.ts` |
 | 8 Pack | `contact.rs`, 42-number observation | `train/`: league |
 | 9 Race | `race.rs`: laps, standings, grid | web: race and spectator screens |
 
@@ -71,6 +71,7 @@ runs/LOG.md        what was tried and what came out; the rest of runs/ is not in
 - `runs/<name>/policies.npy` holds the policy before each update, as the flat list that `policy.rs` reads.
 - `web/public/learning.json` holds the stages on the training screen: a few up to the first laps, then a few that show the speed. The cars there are a fresh run with those policies, on any track, not a recording. A browser test checks that they do exactly what they did natively.
 - `web/public/driver.json` is the driver for any track. pytest scores it on the 100 test tracks, without PyTorch.
+- `fixtures/driver_laps.json` holds its laps on those tracks, written by `judge.py`. pytest and the browser tests both check them.
 - `fixtures/learned.json` holds the last policy of three seeds of milestone 5. A test drives each round the circuit.
 - **Three sets of tracks.** 300 to train on (20001 to 20300), 1,000 to choose settings and the moment (30001 to 31000), and the 100 test tracks, which choose nothing.
 - **Lap times differ by a few tenths between PyTorch and Rust.** Their answers agree within 0.00001, but a car at the limit turns such a difference into another lap: noise of 0.000001 gave laps from 35.97 to 36.50 s. Quote lap times from Rust, which is what the game runs. There the native and browser builds agree exactly.
@@ -84,6 +85,7 @@ web/src
   main.ts          starts the app, picks a screen
   sim.ts           the only file that touches the wasm module
   loop.ts          real time → fixed 60 Hz ticks, plus the interpolation fraction
+  race.ts          the ghost: the learned driver in its own game, and the gap in time
   input/           keyboard and touch, both produce { stick, pedal }
   render/          camera and draw functions: track, car, marks, minimap, rays
   screens/         drive.ts, and learn.ts at #learn: the stages of the training

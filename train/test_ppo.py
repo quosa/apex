@@ -1,4 +1,5 @@
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -88,3 +89,23 @@ def test_a_short_training_repeats_exactly(tmp_path):
     assert not np.array_equal(first[0], first[-1])
     rows = list(csv.DictReader(open(tmp_path / "a" / "log.csv")))
     assert [int(row["decisions"]) for row in rows] == [0, 32768, 65536]
+
+
+def test_the_driver_in_the_game_answers_the_same_in_pytorch_and_rust():
+    """On 1,000 observations from its own laps on tracks that were not trained on."""
+    policy = json.loads((ppo.ROOT / "web/public/driver.json").read_text())["policy"]
+    gym = apex_sim.Gym.lineup(ppo.ANY.check[:10])
+    recorded = []
+    for _ in range(100):
+        recorded.append(gym.observe())
+        gym.step(apex_sim.policy_mean(policy, recorded[-1]))
+    seen = np.concatenate(recorded)
+    assert seen.shape == (1000, 16)
+
+    learner = ppo.Learner()
+    parameters = [*learner.drive.parameters(), learner.log_std]
+    torch.nn.utils.vector_to_parameters(torch.tensor(policy), parameters)
+    assert (learner.policy() == np.float32(policy)).all()
+    with torch.no_grad():
+        ours = learner.drive(torch.from_numpy(seen)).numpy()
+    assert np.abs(apex_sim.policy_mean(policy, seen) - ours).max() < 1e-5
