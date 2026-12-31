@@ -261,13 +261,3 @@ test("the road stays wide enough to read on a phone held sideways in Safari", as
   // The road is 12 m wide.
   expect(12 * pixelsPerMetre).toBeGreaterThan(60);
 });
-
-test("the page can fill the screen where the browser allows it", async ({ page, browserName }) => {
-  test.skip(browserName === "webkit", "Safari on iPhone does not allow it");
-  await page.getByRole("button", { name: "Full screen" }).click();
-  await page.waitForFunction(() => document.fullscreenElement !== null);
-  await expect(page.locator("[data-fullscreen]")).toBeHidden();
-  await page.keyboard.press("f");
-  await page.waitForFunction(() => document.fullscreenElement === null);
-  await expect(page.locator("[data-fullscreen]")).toBeVisible();
-});

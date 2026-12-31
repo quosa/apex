@@ -18,9 +18,6 @@ const bestKey = (seed: Seed) => `apex:${version.id}:best:${seed ?? "circuit"}`;
 /** Generated tracks offered to players are numbered 1 to this. */
 const PLAYER_TRACKS = 9999;
 
-/** Only iPhones and iPads have `standalone`. It is false while Safari's own bars are visible. */
-const safariBarsShow = "standalone" in navigator && navigator.standalone === false;
-
 type Phase = "ready" | "driving" | "paused" | "crashed";
 
 export function driveScreen(app: HTMLElement, sim: Sim) {
@@ -77,14 +74,11 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     message.hidden = phase === "driving";
     find("title").textContent = title;
     find("hint").textContent = hint;
-    find("tip").hidden = phase !== "ready" || !safariBarsShow || document.fullscreenEnabled;
     find("again").hidden = phase !== "crashed";
     find("resume").hidden = phase !== "paused";
     find("new-track").hidden = phase === "paused";
     find("circuit").hidden = phase === "paused" || seed === null;
     find("watch").hidden = phase === "paused";
-    find("fullscreen").hidden =
-      phase !== "ready" || !document.fullscreenEnabled || document.fullscreenElement !== null;
     app.dataset.phase = phase;
     find("watching").hidden = !botDrives || phase !== "driving";
   }
@@ -205,18 +199,6 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("seen-grip").textContent = grip!.toFixed(2);
   }
 
-  // iPhones have no such call; there the tip about the Home Screen shows instead.
-  const toggleFullScreen = async () => {
-    if (!document.fullscreenEnabled) return;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-    } catch {
-      // The browser refused. The game works the same in a normal page.
-    }
-  };
-  document.addEventListener("fullscreenchange", showMessage);
-
   const toggleRays = () => {
     showRays = !showRays;
     find("senses").hidden = !showRays;
@@ -238,7 +220,6 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
   find("circuit").addEventListener("click", () => chooseTrack(null));
-  find("fullscreen").addEventListener("click", toggleFullScreen);
   find("rays").addEventListener("click", toggleRays);
   find("camera").addEventListener("click", toggleCamera);
   addEventListener("keydown", (event) => {
@@ -250,7 +231,6 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     if (event.code === "KeyB") restart(!botDrives);
     if (event.code === "KeyC") toggleCamera();
     if (event.code === "KeyV") toggleRays();
-    if (event.code === "KeyF") toggleFullScreen();
     if (event.code === "KeyN") newTrack();
   });
   addEventListener("hashchange", () => chooseTrack(seedInAddress()));
