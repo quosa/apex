@@ -91,6 +91,16 @@ const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 const tallness = (height: number) => Math.min(Math.max((height - LOW) / (TALL - LOW), 0), 1);
 
 /** The same angle within half a turn of zero. */
-export function wrap(angle: number) {
+function wrap(angle: number) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
+/** The car between two ticks. `mix` goes from 0 to 1. */
+export function between(before: CarView, now: CarView, mix: number): CarView {
+  return {
+    ...now,
+    x: before.x + (now.x - before.x) * mix,
+    y: before.y + (now.y - before.y) * mix,
+    heading: before.heading + wrap(now.heading - before.heading) * mix,
+  };
 }

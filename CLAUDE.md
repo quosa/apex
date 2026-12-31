@@ -2,7 +2,7 @@
 Top-down racing game whose cars learn to drive with PPO.
 Plan: `docs/PLAN.md`. Where code goes: `docs/ARCHITECTURE.md`. Work on one milestone at a time.
 
-Status: milestones 0 to 5 done. Update this line when a milestone is done.
+Status: milestones 0 to 7 done. Update this line when a milestone is done.
 
 ## Layout
 
@@ -37,7 +37,7 @@ just test    cargo, pytest and browser tests, including the native/wasm hash che
 just dev     web page with live reload
 just eval    scores the rule-based driver on the 100 test tracks
 just record  records the lap and track fixtures again after a deliberate simulation change
-just train   trains on the circuit with 3 seeds, writes runs/<name>/ with a CSV log and policies
+just train   trains for any track with 3 seeds, writes runs/<name>/ with a CSV log and policies
 just freeze  copies the current source to versions/<id>
 just site    builds the whole GitHub Pages site into dist/
 ```

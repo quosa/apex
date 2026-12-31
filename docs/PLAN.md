@@ -157,7 +157,7 @@ Train on 300 random tracks, about half of them reversed, for 9 million decisions
 
 ### 7. The brain in the browser
 
-Export the step 6 policy to the browser and add a ghost race against you. The Rust forward pass and the view of the training stages already came in step 5.
+Add a ghost race against the step 6 driver. The Rust forward pass and the view of the training stages already came in step 5, and watching the learned driver on any track in step 6.
 
 **Done when** Rust and PyTorch outputs agree within 0.00001 on 1,000 recorded observations, and browser lap times match the evaluation script.
 

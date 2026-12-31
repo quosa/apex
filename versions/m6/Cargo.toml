@@ -1,0 +1,15 @@
+[workspace]
+members = ["crates/sim", "crates/sim-py", "crates/sim-wasm"]
+exclude = ["versions"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+apex-sim = { path = "crates/sim" }
+
+[profile.release]
+lto = "thin"

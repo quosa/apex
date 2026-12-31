@@ -47,13 +47,19 @@ mod module {
         (hash, world.observe(0).to_vec())
     }
 
-    /// Lets a crowd drive on the circuit until it is over. Returns the ticks this took,
+    /// Lets a crowd drive on a track, `None` for the circuit, until it is over. Returns the ticks this took,
     /// how much of a lap each car drove and the ticks of its first lap, or 0.
     #[pyfunction]
-    fn drive_crowd(policy: Vec<f32>, cars: usize, seed: u64) -> PyResult<CrowdResult> {
+    fn drive_crowd(
+        track: Option<u32>,
+        policy: Vec<f32>,
+        cars: usize,
+        seed: u64,
+    ) -> PyResult<CrowdResult> {
         let policy =
             Policy::new(policy).ok_or_else(|| PyValueError::new_err("not a valid policy"))?;
-        let mut crowd = Crowd::new(Track::circuit(), policy, cars, seed);
+        let track = track.map_or_else(Track::circuit, Track::generate);
+        let mut crowd = Crowd::new(track, policy, cars, seed);
         while !crowd.over() {
             crowd.tick();
         }

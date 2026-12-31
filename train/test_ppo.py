@@ -1,4 +1,5 @@
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -40,14 +41,32 @@ class ParkedGym:
         pass
 
 
-def test_a_time_out_is_owed_the_expected_reward_and_a_crash_is_not():
+def test_a_time_out_is_owed_the_expected_reward_and_a_crash_is_not(monkeypatch):
     torch.manual_seed(0)
     learner = ppo.Learner()
     with torch.no_grad():
         learner.value[-1].bias.fill_(2.0)  # with nothing in sight it expects 2
+    monkeypatch.setattr(ppo, "STEERING_COST", 0)
     rewards = {crashed: ppo.drive(ParkedGym(crashed), learner)[1] for crashed in (True, False)}
     assert rewards[True] == pytest.approx(-5)
     assert rewards[False] == pytest.approx(0.99 * 2)
+
+
+def test_steering_costs_what_it_moves():
+    torch.manual_seed(0)
+    learner = ppo.Learner()
+    batch, reward = ppo.drive(ParkedGym(crashed=True), learner)
+    actions = batch[1]
+    cost = ppo.STEERING_COST * actions[:, 0].clamp(-1, 1).square().mean().item()
+    assert cost > 0
+    assert reward == pytest.approx(-5 - cost)
+
+
+def test_the_tracks_for_training_and_checking_are_new_to_the_judge():
+    test_tracks = set(range(1_000_000, 1_000_100))
+    train, check = set(ppo.ANY.train), set(ppo.ANY.check)
+    assert (len(train), len(check)) == (300, 1000)
+    assert not (train & check or train & test_tracks or check & test_tracks)
 
 
 def test_rust_and_pytorch_drive_the_same():
@@ -70,3 +89,23 @@ def test_a_short_training_repeats_exactly(tmp_path):
     assert not np.array_equal(first[0], first[-1])
     rows = list(csv.DictReader(open(tmp_path / "a" / "log.csv")))
     assert [int(row["decisions"]) for row in rows] == [0, 32768, 65536]
+
+
+def test_the_driver_in_the_game_answers_the_same_in_pytorch_and_rust():
+    """On 1,000 observations from its own laps on tracks that were not trained on."""
+    policy = json.loads((ppo.ROOT / "web/public/driver.json").read_text())["policy"]
+    gym = apex_sim.Gym.lineup(ppo.ANY.check[:10])
+    recorded = []
+    for _ in range(100):
+        recorded.append(gym.observe())
+        gym.step(apex_sim.policy_mean(policy, recorded[-1]))
+    seen = np.concatenate(recorded)
+    assert seen.shape == (1000, 16)
+
+    learner = ppo.Learner()
+    parameters = [*learner.drive.parameters(), learner.log_std]
+    torch.nn.utils.vector_to_parameters(torch.tensor(policy), parameters)
+    assert (learner.policy() == np.float32(policy)).all()
+    with torch.no_grad():
+        ours = learner.drive(torch.from_numpy(seen)).numpy()
+    assert np.abs(apex_sim.policy_mean(policy, seen) - ours).max() < 1e-5

@@ -1,10 +1,11 @@
-"""Picks moments of a training run for the web page, and keeps the result of every run.
+"""Picks moments of a training run for the training screen.
 
-  python train/stages.py runs/circuit-2 19 40 --all runs/circuit-0 runs/circuit-1 runs/circuit-2
+  python train/stages.py runs/any-0 0 10 20 30 40 60 100 220
 
-The stages are every policy up to the first one that finishes a lap, then the updates named,
-then the last. They go to web/public/learning.json, which the training screen loads. The last
-policy of every run goes to fixtures/learned.json, so the tests can check that it finishes.
+Each stage says what the policy achieves on 100 tracks that were not trained on. The screen
+shows a crowd that drives with it on any track the player chooses. The result goes to
+web/public/learning.json. It also holds what the crowd does on the circuit, so a test can
+check that the browser gives the same.
 """
 
 import argparse
@@ -14,11 +15,11 @@ from pathlib import Path
 import apex_sim
 import numpy as np
 
-from ppo import CARS, DECISIONS
+from ppo import ANY, CARS, DECISIONS, ROOT, evaluate
 
-ROOT = Path(__file__).parent.parent
 CROWD = 64
 SEED = 1
+TRACKS = ANY.check[:100]
 
 
 def numbers(policy: np.ndarray) -> list[float]:
@@ -26,57 +27,52 @@ def numbers(policy: np.ndarray) -> list[float]:
     return [float(str(value)) for value in policy]
 
 
-def stage(update: int, policy: np.ndarray) -> dict:
-    ticks, reached, laps = apex_sim.drive_crowd(policy.tolist(), CROWD, SEED)
-    finished = [lap for lap in laps if lap]
+def stage(update: int, policy: np.ndarray, rule) -> dict:
     decisions = update * CARS * DECISIONS
     per_hour = 3600 * apex_sim.TICKS_PER_SECOND / apex_sim.TICKS_PER_DECISION
+    reached, finished = [], 0
+    for track in TRACKS:
+        _, part, laps = apex_sim.drive_crowd(track, policy.tolist(), 16, SEED)
+        reached += part
+        finished += sum(lap > 0 for lap in laps)
+    best = evaluate(lambda seen: apex_sim.policy_mean(policy.tolist(), seen), TRACKS)
+    ticks, _, laps = apex_sim.drive_crowd(None, policy.tolist(), CROWD, SEED)
+    laps = [lap for lap in laps if lap]
     return {
         "decisions": decisions,
         "hours": round(decisions / per_hour, 2),
-        "ticks": ticks,
         "reached": round(float(np.mean(reached)), 4),
-        "finished": len(finished),
-        "best_lap": min(finished, default=None),
+        "finished": round(finished / len(reached), 4),
+        # Meaningless while only the easiest tracks are finished.
+        "against_rule": round(best.lap_time_against(rule), 4)
+        if best.finished.mean() >= 0.5
+        else None,
+        "circuit": {"ticks": ticks, "finished": len(laps), "best_lap": min(laps, default=None)},
         "policy": numbers(policy),
     }
-
-
-def learned(run: Path) -> dict:
-    policy = np.load(run / "policies.npy")[-1]
-    lap = apex_sim.drive_crowd(policy.tolist(), 1, SEED)[2][0]
-    return {"run": run.name, "lap": lap, "policy": numbers(policy)}
-
-
-def write(path: Path, content: dict):
-    path.write_text(json.dumps(content, separators=(",", ":")) + "\n")
-    print(f"{path.relative_to(ROOT)}: {path.stat().st_size / 1000:.0f} kB")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
-    parser.add_argument("updates", type=int, nargs="*")
-    parser.add_argument("--all", type=Path, nargs="+", required=True)
+    parser.add_argument("updates", type=int, nargs="+")
     args = parser.parse_args()
 
     policies = np.load(args.run / "policies.npy")
+    rule = evaluate(apex_sim.rule_based, TRACKS)
     stages = []
-    for update, policy in enumerate(policies):
-        stages.append(stage(update, policy))
-        if stages[-1]["finished"]:
-            break
-    else:
-        raise SystemExit("no policy of this run finishes a lap")
-    stages += [stage(update, policies[update]) for update in (*args.updates, len(policies) - 1)]
-    for each in stages:
-        print({key: value for key, value in each.items() if key != "policy"})
-
-    about = {"sim_version": apex_sim.SIM_VERSION}
-    write(ROOT / "web/public/learning.json", {**about, "cars": CROWD, "seed": SEED, "stages": stages})
-    runs = [learned(run) for run in args.all]
-    print({run["run"]: round(run["lap"] / apex_sim.TICKS_PER_SECOND, 2) for run in runs})
-    write(ROOT / "fixtures/learned.json", {**about, "runs": runs})
+    for update in args.updates:
+        stages.append(stage(update, policies[update], rule))
+        print(update, {k: v for k, v in stages[-1].items() if k != "policy"}, flush=True)
+    content = {
+        "sim_version": apex_sim.SIM_VERSION,
+        "cars": CROWD,
+        "seed": SEED,
+        "stages": stages,
+    }
+    path = ROOT / "web/public/learning.json"
+    path.write_text(json.dumps(content, separators=(",", ":")) + "\n")
+    print(f"{path.relative_to(ROOT)}: {path.stat().st_size / 1000:.0f} kB")
 
 
 if __name__ == "__main__":

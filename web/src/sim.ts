@@ -1,7 +1,7 @@
 // The only file that touches the wasm module.
-import init, { fingerprint, Game, rayAngles, ruleLap, simVersion, Swarm, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
+import init, { Driver, fingerprint, Game, rayAngles, ruleLap, simVersion, Swarm, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
 
-export type { Game, Swarm };
+export type { Driver, Game, Swarm };
 /** The number of a generated track, or null for the hand-drawn circuit. */
 export type Seed = number | null;
 export type Point = readonly [x: number, y: number];
@@ -41,11 +41,22 @@ export async function loadSim() {
     fingerprint,
     ruleLap: (seed: Seed) => ruleLap(seed) ?? null,
     newGame: (seed: Seed) => new Game(seed),
-    newSwarm: (policy: ArrayLike<number>, cars: number, seed: number) =>
-      new Swarm(Float32Array.from(policy), cars, seed),
+    newSwarm: (track: Seed, policy: ArrayLike<number>, cars: number, seed: number) =>
+      new Swarm(track, Float32Array.from(policy), cars, seed),
+    /** The driver trained for any track. */
+    loadDriver: async () => new Driver(Float32Array.from((await loadLearned("driver.json")).policy)),
     replay: (seed: Seed, actions: ArrayLike<number>, ticks: number) =>
       Game.replay(seed, Float32Array.from(actions), ticks),
   };
+}
+
+/** Loads a file made by the training, and refuses one made for other physics. */
+export async function loadLearned(file: string) {
+  const answer = await fetch(`./${file}`);
+  if (!answer.ok) throw new Error(`${file} did not load (${answer.status})`);
+  const content = await answer.json();
+  if (content.sim_version !== simVersion()) throw new Error(`${file} is for another version`);
+  return content;
 }
 
 export type Sim = Awaited<ReturnType<typeof loadSim>>;

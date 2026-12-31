@@ -30,11 +30,11 @@ eval: setup
     {{py}} maturin develop --release --uv --manifest-path crates/sim-py/Cargo.toml
     {{py}} python eval/evaluate.py
 
-# Train on the circuit with three seeds side by side, about two minutes. Results go to runs/
+# Train for any track with three seeds side by side, 5 to 10 minutes. Results go to runs/
 train: setup
     uv sync --project crates/sim-py --no-install-project --inexact --group train
     {{py}} maturin develop --release --uv --manifest-path crates/sim-py/Cargo.toml
-    for seed in 0 1 2; do RAYON_NUM_THREADS=1 {{py}} python train/ppo.py $seed & done; wait
+    for seed in 0 1 2; do RAYON_NUM_THREADS=1 {{py}} python train/ppo.py any $seed & done; wait
 
 # Web page with live reload; open the network address on a phone or tablet
 dev: setup

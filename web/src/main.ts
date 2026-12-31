@@ -11,7 +11,7 @@ for (const name of ["gesturestart", "dblclick"]) {
 
 try {
   const sim = await loadSim();
-  const learning = () => location.hash === "#learn";
+  const learning = () => /^#learn\b/.test(location.hash);
   // A screen lives as long as the page, so going to the other one loads the page again.
   const wasLearning = learning();
   addEventListener("hashchange", () => learning() !== wasLearning && location.reload());
