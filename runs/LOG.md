@@ -19,7 +19,7 @@ Question from the project owner: the cars are jerky in tight corners and hug the
 The steering cost is `0.5 * (requested steering - steering angle)^2` per decision, taken off the reward. Both are on the observation's scale, -1 to 1, so a car is only charged for what it can see. Neither the observation nor the physics changes.
 
 - **The steering cost cures the jerks** without costing time. Before it, jerking was free.
-- **More training moves the slowest point to the apex.** After 3M decisions the cars were slowest about 10 m past it. With 9M they brake earlier and pass within half a metre of the inner limit in four of the five tight corners.
+- **More training moves the slowest point to the apex.** After 3M decisions the cars were slowest about 10 m past it. With 9M they brake earlier and pass within 1 m of the inner limit in three of the five tight corners. With the steering cost the slowest point is still up to 10 m past the apex in some corners.
 - **Only both together are faster**, by about 1.3 s. The cars also run wide on the exit. They still do not start all corners wide.
 - **They leave little margin.** In three of the six long runs with the steering cost, the last policy without variation leaves the track, at about 85% of the lap, while nearly all varied cars finish. Over the last 20 updates it finished 7, 20 and 13 times, and 16, 6 and 20 times with the falling spread. Do not judge a run by its last policy alone.
 - Braking uses no grip in this model, so braking deep into a corner is right here and the ideal line differs from the textbook one.
