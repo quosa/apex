@@ -241,7 +241,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
       restart();
     }
     if (event.code === "KeyB") restart(pilot === "bot" ? "player" : "bot");
-    if (event.code === "KeyA" && ai) restart(pilot === "ai" ? "player" : "ai");
+    if (event.code === "KeyI" && ai) restart(pilot === "ai" ? "player" : "ai");
     if (event.code === "KeyC") toggleCamera();
     if (event.code === "KeyV") toggleRays();
     if (event.code === "KeyN") newTrack();

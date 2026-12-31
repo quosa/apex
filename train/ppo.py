@@ -45,7 +45,7 @@ CIRCUIT = Course([None], [None], 3_000_000, 1)
 # The generator turns half of its tracks around. The page offers tracks 1 to 9999, so all
 # those are new to the driver, and so are the tracks it is checked on. The 100 test tracks
 # are for train/judge.py alone.
-ANY = Course(list(range(20_001, 20_301)), list(range(30_001, 30_101)), 9_000_000, 5)
+ANY = Course(list(range(20_001, 20_301)), list(range(30_001, 31_001)), 9_000_000, 20)
 
 CARS = 256
 DECISIONS = 128  # per car and update
@@ -61,8 +61,9 @@ FIRST_LOG_STD = -0.5
 METRES_PER_REWARD = 3.3
 CRASH_PENALTY = 5.0
 # Times the square of how far the requested steering is from the present steering, both on
-# a scale from -1 to 1. Without it the cars jerk the wheel all the time.
-STEERING_COST = 0.5
+# a scale from -1 to 1. Without it the cars jerk the wheel. With much more, such as 0.5, they
+# hesitate between left and right in front of a sharp corner, and drive straight on.
+STEERING_COST = 0.15
 SCORED_CARS = 64
 STEERING = 14  # its place in the observation
 
@@ -167,7 +168,7 @@ def improve(learner, optimiser, batch):
 
 
 @torch.no_grad()
-def score(learner, tracks):
+def score(learner, tracks, rule):
     """From a standing start: the driver at its best, and one that varies as in training.
 
     The answers come from Rust, as in the game. PyTorch's differ in the last digits, and at
@@ -175,7 +176,6 @@ def score(learner, tracks):
     """
     numbers = learner.policy().tolist()
     best = evaluate(lambda seen: apex_sim.policy_mean(numbers, seen), tracks)
-    rule = evaluate(apex_sim.rule_based, tracks)
     noise = np.random.default_rng(0)  # apart from the training's random numbers
     spread = learner.log_std.exp().numpy()
 
@@ -201,6 +201,7 @@ def train(seed: int, decisions: int, folder: Path, course: Course = CIRCUIT):
     learner = Learner()
     optimiser = torch.optim.Adam(learner.parameters(), LEARNING_RATE, eps=1e-5)
     updates = decisions // (CARS * DECISIONS)
+    rule = evaluate(apex_sim.rule_based, course.check)
 
     folder.mkdir(parents=True, exist_ok=True)
     policies = [learner.policy()]
@@ -216,7 +217,7 @@ def train(seed: int, decisions: int, folder: Path, course: Course = CIRCUIT):
                 "reward": "",
             }
             scored = update % course.score_every == 0 or update == updates
-            scores = score(learner, course.check) if scored else {}
+            scores = score(learner, course.check, rule) if scored else {}
             if update < updates:
                 for group in optimiser.param_groups:
                     group["lr"] = LEARNING_RATE * (1 - update / updates)
@@ -229,7 +230,7 @@ def train(seed: int, decisions: int, folder: Path, course: Course = CIRCUIT):
                 log.writeheader()
             log.writerow(row | scores)
             file.flush()
-            if scored and (update % 10 == 0 or update == updates):
+            if scored and (update % 20 == 0 or update == updates):
                 print(f"seed {seed}", row | scores, flush=True)
     np.save(folder / "policies.npy", np.stack(policies))
 

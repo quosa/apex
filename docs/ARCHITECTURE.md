@@ -63,13 +63,16 @@ Rays were nearly all of the cost. `Track::cast` walks an 8 m grid and only tests
 
 ```text
 train/ppo.py       PPO, all of it; the circuit is track `None`
-train/stages.py    picks moments of a run for the web page
+train/judge.py     picks the best moment of each run, judges it on the test tracks
+train/stages.py    picks moments of a run for the training screen
 runs/LOG.md        what was tried and what came out; the rest of runs/ is not in git
 ```
 
 - `runs/<name>/policies.npy` holds the policy before each update, as the flat list that `policy.rs` reads.
-- `web/public/learning.json` holds the stages on the training screen: every policy up to the first that finishes a lap, then a few more. The cars there are a fresh run with those policies, not a recording. A browser test checks that they do exactly what they did natively.
-- `fixtures/learned.json` holds the last policy of three seeds. A test drives each round the circuit.
+- `web/public/learning.json` holds the stages on the training screen: a few up to the first laps, then a few that show the speed. The cars there are a fresh run with those policies, on any track, not a recording. A browser test checks that they do exactly what they did natively.
+- `web/public/driver.json` is the driver for any track. pytest scores it on the 100 test tracks, without PyTorch.
+- `fixtures/learned.json` holds the last policy of three seeds of milestone 5. A test drives each round the circuit.
+- **Three sets of tracks.** 300 to train on (20001 to 20300), 1,000 to choose settings and the moment (30001 to 31000), and the 100 test tracks, which choose nothing.
 - **Lap times differ by a few tenths between PyTorch and Rust.** Their answers agree within 0.00001, but a car at the limit turns such a difference into another lap: noise of 0.000001 gave laps from 35.97 to 36.50 s. Quote lap times from Rust, which is what the game runs. There the native and browser builds agree exactly.
 
 PyTorch is in its own dependency group, `train`. Without it, pytest skips the tests in `train/`; CI installs it.

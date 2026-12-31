@@ -57,13 +57,17 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
   const bars = stages.map((stage, i) => {
     const bar = document.createElement("button");
     bar.type = "button";
-    const result = stage.against_rule === null ? percent(stage.reached) : `−${percent(-stage.against_rule)}`;
-    bar.setAttribute("aria-label", `Stage ${i + 1}: ${result}`);
+    const against = stage.against_rule;
+    const [short, long] =
+      against === null
+        ? [percent(stage.reached), `${percent(stage.reached)} of a lap`]
+        : [`−${Math.round(-against * 100)}`, `laps ${percent(-against)} shorter than the bot's`];
+    bar.setAttribute("aria-label", `Stage ${i + 1}: ${long}`);
     const fill = document.createElement("span");
     fill.className = "fill";
     fill.style.setProperty("--reached", String(stage.reached));
     const label = document.createElement("span");
-    label.textContent = result;
+    label.textContent = short;
     bar.append(fill, label);
     bar.addEventListener("click", () => start(i));
     find("bars").append(bar);

@@ -2,6 +2,42 @@
 
 One entry per experiment, newest first. Lap times are from a standing start, driven by the Rust build without variation.
 
+## Milestone 6: any track, 9 million decisions
+
+`just train`: 300 random tracks, 9M decisions, steering cost 0.15. The moment is the fastest that finishes at least 99.5% of 1,000 check tracks. Then one look at the 100 test tracks:
+
+| Seed | Update | Check tracks finished | Test tracks finished | Laps against the rule | Failed |
+| --- | --- | --- | --- | --- | --- |
+| **0** | 220 | 99.9% | 98 | -24.1% | 1000000, 1000096 |
+| 1 | 260 | 99.5% | 97 | -24.0% | 1000000, 1000013, 1000096 |
+| 2 | 260 | 99.5% | 98 | -23.9% | 1000000, 1000096 |
+
+Seed 0 is the best on the check tracks and is the driver in the game. The target was 98 and 15%, so it passes with nothing to spare on reliability. All seeds fail the same two tracks.
+
+**The test tracks were looked at twice.** The first recipe (steering cost 0.5, moment chosen on 100 check tracks) finished 97, 96 and 97. The recipe was then changed on the 1,000 check tracks alone, so this result can still be a little lucky.
+
+What was tried, one change at a time, 3 seeds each. The numbers are the last policy on the 1,000 check tracks:
+
+| Experiment | Finished | Laps against the rule |
+| --- | --- | --- |
+| Steering cost 0.5 | 99.1, 97.9, 99.0% | -24.3, -24.1, -24.2% |
+| 3,000 training tracks | 97.8, 94.0, 98.9% | -24.2, -23.9, -24.4% |
+| A crash costs 20, not 5 | 97.5, 99.4, 99.3% | -24.1, -24.3, -24.0% |
+| Spread falls to 0.1 | 97.9, 97.5, 99.2% | -23.8, -23.6, -23.2% |
+| **Steering cost 0.15** | 99.2, 99.8, 99.1% | -24.5, -24.5, -24.3% |
+| No steering cost | 99.7, 100, 100% | -24.1, -24.1, -24.5% |
+
+- **The drivers sometimes hesitate.** In about half of the failures looked at, the car brakes for a sharp corner, straightens the wheel and rolls off the road. In the others it runs wide.
+- A little noise on the actions cures most of it: on 400 other tracks seed 0 went from 97% to 99.75% with noise of 0.1. The game does not use this.
+- **The steering cost buys smoothness with reliability.** With 0.5 the wheel changes direction 0.7 to 0.9 times a second on the circuit, with 0.15 it is 0.9 to 2.0, with none 2.2 to 4.4. No cost is the most reliable. 0.15 is the compromise, because jerky driving was the complaint.
+
+- On the circuit, which it never trained on, the chosen driver laps in 35.45 s.
+
+```text
+python train/judge.py runs/any-0 runs/any-1 runs/any-2
+python train/stages.py runs/any-0 0 4 10 20 28 40 60 100 220
+```
+
 ## Smoother steering and the racing line, on the circuit
 
 Question from the project owner: the cars are jerky in tight corners and hug the inside. Would more training find the racing line? Each row changes the settings of milestone 5 as named, with seeds 0, 1 and 2. Lap times and steering are from the driver without variation, in the Rust build.

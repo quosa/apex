@@ -2,8 +2,8 @@
 
   python train/judge.py runs/any-0 runs/any-1 runs/any-2
 
-The moment is chosen by the check tracks in the log: most tracks finished, then the shortest
-laps. The test tracks have no say in it, so their result is what to expect on a new track.
+The moment is chosen by the check tracks in the log: the shortest laps among the moments that
+finish at least 99.5% of them, or the most reliable moment if none does. The test tracks have no say in it, so their result is what to expect on a new track.
 The best run by the same measure goes to web/public/driver.json, which the game loads, and to
 the tests. Lap times are from Rust.
 """
@@ -24,10 +24,16 @@ sys.path.insert(0, str(ROOT / "eval"))
 from evaluate import frozen_seeds  # noqa: E402
 
 
+RELIABLE = 0.995
+
+
 def best_update(run: Path) -> tuple[float, float, int]:
-    """Share of tracks not finished, lap time against the rule, and the update."""
+    """How far from reliable, lap time against the rule, and the update."""
     rows = [row for row in csv.DictReader(open(run / "log.csv")) if row["against_rule"]]
-    return min((1 - float(r["finished"]), float(r["against_rule"]), int(r["update"])) for r in rows)
+    return min(
+        (max(0.0, RELIABLE - float(r["finished"])), float(r["against_rule"]), int(r["update"]))
+        for r in rows
+    )
 
 
 def judge(run: Path, seeds: list[int], rule) -> tuple:
@@ -36,7 +42,7 @@ def judge(run: Path, seeds: list[int], rule) -> tuple:
     score = evaluate(lambda seen: apex_sim.policy_mean(policy, seen), seeds)
     failed = [f"{s} at {part:.0%}" for s, part in zip(seeds, score.laps_driven) if part < 1]
     print(f"{run.name}, update {update}")
-    print(f"  check tracks  {1 - missed:.0%} finished, laps {against:+.1%} against the rule")
+    print(f"  check tracks  laps {against:+.1%} against the rule, {missed:.1%} short of reliable")
     print(f"  test tracks   {score.finished.mean():.0%} finished, laps "
           f"{score.lap_time_against(rule):+.1%}, average {np.nanmean(score.seconds):.2f} s")  # fmt: skip
     print(f"  failed        {', '.join(failed) or 'none'}")

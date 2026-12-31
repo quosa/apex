@@ -56,7 +56,7 @@ def test_steering_costs_what_it_moves():
     learner = ppo.Learner()
     batch, reward = ppo.drive(ParkedGym(crashed=True), learner)
     actions = batch[1]
-    cost = 0.5 * actions[:, 0].clamp(-1, 1).square().mean().item()
+    cost = ppo.STEERING_COST * actions[:, 0].clamp(-1, 1).square().mean().item()
     assert cost > 0
     assert reward == pytest.approx(-5 - cost)
 
@@ -64,7 +64,7 @@ def test_steering_costs_what_it_moves():
 def test_the_tracks_for_training_and_checking_are_new_to_the_judge():
     test_tracks = set(range(1_000_000, 1_000_100))
     train, check = set(ppo.ANY.train), set(ppo.ANY.check)
-    assert (len(train), len(check)) == (300, 100)
+    assert (len(train), len(check)) == (300, 1000)
     assert not (train & check or train & test_tracks or check & test_tracks)
 
 

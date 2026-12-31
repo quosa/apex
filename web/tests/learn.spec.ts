@@ -37,13 +37,11 @@ test("every stage goes exactly as in the native build", async ({ page }) => {
   const results = await page.evaluate(async () => {
     const { cars, seed, stages } = await (await fetch("./learning.json")).json();
     return stages.map((stage: any) => {
-      const swarm = apex.sim.newSwarm(stage.policy, cars, seed);
+      const swarm = apex.sim.newSwarm(null, stage.policy, cars, seed);
       while (!swarm.over()) swarm.tick();
       const laps = Array.from(swarm.firstLaps()).filter((lap) => lap > 0);
-      const reached = swarm.reached().reduce((a, b) => a + b, 0) / cars;
-      const native = [stage.ticks, stage.finished, stage.best_lap, stage.reached];
-      const here = [swarm.now(), laps.length, laps.length ? Math.min(...laps) : null, Math.round(reached * 1e4) / 1e4];
-      return { native, here };
+      const best_lap = laps.length ? Math.min(...laps) : null;
+      return { native: stage.circuit, here: { ticks: swarm.now(), finished: laps.length, best_lap } };
     });
   });
   expect(results.length).toBeGreaterThan(5);
@@ -53,7 +51,7 @@ test("every stage goes exactly as in the native build", async ({ page }) => {
 test("the drivers of all three training runs lap as in the native build", async ({ page }) => {
   const laps = await page.evaluate((runs) => {
     return runs.map(({ policy }) => {
-      const swarm = apex.sim.newSwarm(policy, 1, 1);
+      const swarm = apex.sim.newSwarm(null, policy, 1, 1);
       while (!swarm.over()) swarm.tick();
       return swarm.firstLaps()[0];
     });
@@ -70,7 +68,7 @@ test("the stages play one after the other, and a tap chooses one", async ({ page
   await expect(page.getByText("Stage 2 of 9")).toBeVisible();
 
   await page.getByRole("button", { name: /^Stage 9/ }).click();
-  await expect(page.locator("[data-practice]")).toHaveText("55 hours");
+  await expect(page.locator("[data-practice]")).toHaveText("134 hours");
   await watchUntil(page, (now) => now.ticks >= 120);
   const { cars, reached } = await snapshot(page);
   expect(cars).toHaveLength(64);
@@ -79,6 +77,17 @@ test("the stages play one after the other, and a tap chooses one", async ({ page
 
   await page.getByRole("button", { name: "Follow" }).click();
   await expect(page.getByRole("button", { name: "Whole track" })).toBeVisible();
+});
+
+test("the training can be watched on any track", async ({ page }) => {
+  await page.evaluate(() => (location.hash = "track=7"));
+  await expect(page.getByRole("heading", { name: "Track 7" })).toBeVisible();
+  await page.getByRole("button", { name: "Training" }).click();
+  await expect(page.getByText("Stage 1 of 9")).toBeVisible();
+  const [here, circuit] = await page.evaluate(() => [apex.snapshot().cars[0]!, apex.sim.newGame(null).cars()] as const);
+  expect(here.x).not.toBeCloseTo(circuit[0]!, 1);
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Track 7" })).toBeVisible();
 });
 
 test("the training screen and the game lead to each other", async ({ page }) => {

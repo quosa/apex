@@ -4,7 +4,7 @@ A top-down 2D racing game whose cars learn to drive. Each car sees the track thr
 
 One Rust simulation is compiled twice: to native code for training in PyTorch, and to WebAssembly for the browser game.
 
-**Status:** cars learn to drive the circuit from nothing in about a minute and a half, and you can watch them do it (milestone 5). So far they only know that one track. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
+**Status:** one learned driver laps tracks it has never seen, about 24% faster than the rule-based bot, and you can watch it drive and learn on any track (milestone 6). See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
 
 ## Play
 
@@ -16,7 +16,8 @@ One Rust simulation is compiled twice: to native code for training in PyTorch, a
 | Gas and brake | Pedals on the right | ↑ ↓ or W S |
 | Restart, change camera | Buttons | R, C |
 | Show the car's rays | Rays button | V |
-| Watch the bot drive | Watch bot button | B |
+| Watch the learned driver | Watch AI button | I |
+| Watch the rule-based bot | | B |
 | New random track | Button before the start or after a crash | N |
 
 The address holds the track number (`#track=123`), so a link opens the same track for someone else.
@@ -32,7 +33,7 @@ just setup
 cd web && npx playwright install chromium && cd ..
 just test
 just eval   # scores the rule-based driver on the 100 test tracks
-just train  # trains on the circuit with three seeds; downloads PyTorch the first time
+just train  # trains for any track with three seeds; downloads PyTorch the first time
 just dev    # also prints an address to open on a phone on the same network
 ```
 

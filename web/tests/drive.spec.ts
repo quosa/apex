@@ -273,7 +273,7 @@ test("the rays overlay shows what the car sees", async ({ page }) => {
   await expect(senses).toBeHidden();
 });
 
-for (const [pilot, key, text] of [["bot", "b", "The bot is driving"], ["ai", "a", "The AI is driving"]] as const) {
+for (const [pilot, key, text] of [["bot", "b", "The bot is driving"], ["ai", "i", "The AI is driving"]] as const) {
   test(`the ${pilot} can be watched, laps in its announced time, and hands the car back`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 480, height: 270 });
