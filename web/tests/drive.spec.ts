@@ -27,7 +27,21 @@ async function finger(page: Page, area: string, type: string, x: number, y: numb
   );
 }
 
+/**
+ * Lets the game run until `done`, for at most 10 seconds of game time. The page clock is
+ * under our control, so a machine that draws slowly gives the same result as a fast one.
+ */
+async function driveUntil(page: Page, done: (now: Snapshot) => boolean) {
+  for (let step = 0; step < 100; step++) {
+    if (done(await snapshot(page))) return;
+    await page.clock.runFor(100);
+  }
+  const { phase, car } = await snapshot(page);
+  throw new Error(`Never happened. Phase ${phase}, car ${JSON.stringify(car)}`);
+}
+
 test.beforeEach(async ({ page }) => {
+  await page.clock.install();
   await page.goto("/");
   await page.waitForFunction(() => "apex" in window);
 });
@@ -37,8 +51,9 @@ test("keyboard: drive, steer, crash, try again, and replay to the same state", a
   expect((await snapshot(page)).ticks).toBe(0);
 
   await page.keyboard.down("ArrowUp");
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBeGreaterThan(8);
+  await driveUntil(page, (now) => now.car.speed > 8);
   await page.keyboard.down("ArrowRight");
+  await driveUntil(page, (now) => now.phase === "crashed");
   await expect(page.getByRole("heading", { name: "Off the track" })).toBeVisible();
 
   const end = await snapshot(page);
@@ -69,22 +84,22 @@ test("touch: both thumbs work at once, and a thumb slides from gas to brake", as
   const [brakeX, brakeY] = await middle("brake");
 
   await finger(page, "pedals", "pointerdown", gasX, gasY, 1);
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBeGreaterThan(4);
+  await driveUntil(page, (now) => now.car.speed > 4);
   await finger(page, "stick", "pointerdown", 100, 300, 2);
   await finger(page, "stick", "pointermove", 60, 300, 2);
-  await expect.poll(async () => (await snapshot(page)).car.steer).toBeGreaterThan(0.01);
+  await driveUntil(page, (now) => now.car.steer > 0.01);
   await finger(page, "stick", "pointermove", 160, 300, 2);
-  await expect.poll(async () => (await snapshot(page)).car.steer).toBeLessThan(-0.01);
+  await driveUntil(page, (now) => now.car.steer < -0.01);
   await finger(page, "stick", "pointerup", 160, 300, 2);
 
   await finger(page, "pedals", "pointermove", brakeX, brakeY, 1);
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBe(0);
+  await driveUntil(page, (now) => now.car.speed === 0);
   expect((await snapshot(page)).phase).toBe("driving");
 });
 
 test("the page pauses when it loses focus", async ({ page }) => {
   await page.keyboard.down("ArrowUp");
-  await expect.poll(async () => (await snapshot(page)).phase).toBe("driving");
+  await driveUntil(page, (now) => now.phase === "driving");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
 });
@@ -109,9 +124,6 @@ test("touch: a full lap can be driven, timed and saved as the best", async ({ pa
   test.setTimeout(120_000);
   // The page clock runs faster than real time; every tick and frame still happens.
   await page.setViewportSize({ width: 480, height: 270 });
-  await page.clock.install();
-  await page.goto("/");
-  await page.waitForFunction(() => "apex" in window);
   await finger(page, "pedals", "pointerdown", 400, 200, 1);
   await finger(page, "stick", "pointerdown", 100, 200, 2);
 
