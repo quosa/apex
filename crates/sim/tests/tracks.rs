@@ -1,6 +1,6 @@
 use apex_sim::{
     CarSpec, CarState, HALF_WIDTH, OBSERVATION_SIZE, RAY_ANGLES, RAY_RANGE, SIM_VERSION, Status,
-    Track, World, observe, rays, replay,
+    Track, World, drive_lap, observe, rays, replay, rule_based,
 };
 use serde::Deserialize;
 
@@ -201,6 +201,7 @@ struct TrackCase {
     seed: u32,
     hash: String,
     observation: [f32; OBSERVATION_SIZE],
+    rule_lap: Option<u32>,
 }
 
 #[test]
@@ -212,5 +213,7 @@ fn generated_tracks_and_observations_match_the_shared_fixture() {
         let world = World::new(Track::generate(case.seed), CarSpec::default());
         assert_eq!(format!("{:016x}", world.track().hash()), case.hash);
         assert_eq!(world.observe(0), case.observation, "seed {}", case.seed);
+        let lap = drive_lap(Track::generate(case.seed), CarSpec::default(), rule_based);
+        assert_eq!(lap, case.rule_lap, "seed {}", case.seed);
     }
 }

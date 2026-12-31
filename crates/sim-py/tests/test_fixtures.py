@@ -24,3 +24,4 @@ def test_generated_tracks_and_observations_match_the_shared_fixture():
     assert fixture["sim_version"] == apex_sim.SIM_VERSION
     for case in fixture["tracks"]:
         assert apex_sim.generated_track(case["seed"]) == (case["hash"], case["observation"])
+        assert apex_sim.rule_lap(case["seed"]) == case["rule_lap"]

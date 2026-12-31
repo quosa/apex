@@ -16,6 +16,7 @@
       <strong data-lap>0:00.00</strong>
       <span>Last <b data-last>–</b></span>
       <span>Best <b data-best>–</b></span>
+      <span>Bot <b data-bot>–</b></span>
     </div>
     <dl class="senses" data-senses hidden>
       <dt>Lap</dt><dd data-progress></dd>
@@ -35,12 +36,19 @@
   </div>
 </div>
 
+<div class="watching" data-watching hidden>
+  <span>The bot is driving</span>
+  <button type="button" data-take-over>Drive yourself</button>
+</div>
+
 <div class="message" data-message role="status">
   <h1 data-title></h1>
   <p data-hint></p>
   <div class="choices">
     <button type="button" class="main" data-again>Try again</button>
+    <button type="button" class="main" data-resume>Continue</button>
     <button type="button" data-new-track title="New track (N)">New track</button>
     <button type="button" data-circuit>Circuit</button>
+    <button type="button" data-watch title="Watch the bot (B)">Watch bot</button>
   </div>
 </div>

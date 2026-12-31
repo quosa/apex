@@ -32,7 +32,7 @@ test("generated tracks and observations match the native build", async ({ page }
   const result = await page.evaluate((seeds) => {
     return seeds.map((seed) => {
       const game = apex.sim.newGame(seed);
-      return { seed, hash: game.trackHash(), observation: Array.from(game.observation()) };
+      return { seed, hash: game.trackHash(), observation: Array.from(game.observation()), rule_lap: apex.sim.ruleLap(seed) };
     });
   }, seeds);
   // JSON holds the shortest text for a 32-bit number, so compare as 32-bit numbers.

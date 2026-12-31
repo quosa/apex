@@ -29,7 +29,13 @@ fn track(seed: Option<u32>) -> Track {
     seed.map_or_else(Track::circuit, Track::generate)
 }
 
-/// A world plus a recording of what the player did in it.
+/// Ticks the rule-based driver needs for a lap from a standing start, if it finishes one.
+#[wasm_bindgen(js_name = ruleLap)]
+pub fn rule_lap(seed: Option<u32>) -> Option<u32> {
+    apex_sim::drive_lap(track(seed), CarSpec::default(), apex_sim::rule_based)
+}
+
+/// A world plus a recording of what was done in it.
 #[wasm_bindgen]
 pub struct Game {
     world: World,
@@ -59,6 +65,15 @@ impl Game {
         let car = &self.world.cars()[0];
         let steer = apex_sim::steer_for_stick(stick, car.state.speed, &car.spec);
         self.world.set_action(0, Action::new(steer, pedal));
+    }
+
+    /// Lets the rule-based driver set the controls.
+    #[wasm_bindgen(js_name = controlByRule)]
+    pub fn control_by_rule(&mut self) {
+        if self.world.decides_next() {
+            let action = apex_sim::rule_based(&self.world.observe(0));
+            self.world.set_action(0, action);
+        }
     }
 
     /// Advances the world by one physics step.

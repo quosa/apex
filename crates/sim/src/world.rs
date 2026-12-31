@@ -1,7 +1,7 @@
 use alloc::{vec, vec::Vec};
 
 use crate::{
-    Action, CarSpec, CarState, HALF_WIDTH, Hasher, OBSERVATION_SIZE, Projection,
+    Action, CarSpec, CarState, HALF_WIDTH, Hasher, LAP_LIMIT, OBSERVATION_SIZE, Projection,
     TICKS_PER_DECISION, Track, observe,
 };
 
@@ -181,4 +181,25 @@ pub fn replay(track: Track, spec: CarSpec, actions: &[f32], ticks: u32) -> World
         world.tick();
     }
     world
+}
+
+/// Lets `driver` drive one lap from a standing start. Returns the ticks it took, or
+/// `None` if the car left the track or was still driving after `LAP_LIMIT`.
+pub fn drive_lap(
+    track: Track,
+    spec: CarSpec,
+    mut driver: impl FnMut(&[f32; OBSERVATION_SIZE]) -> Action,
+) -> Option<u32> {
+    let mut world = World::new(track, spec);
+    while world.now() < LAP_LIMIT && world.cars[0].status == Status::Driving {
+        if world.decides_next() {
+            let action = driver(&world.observe(0));
+            world.set_action(0, action);
+        }
+        world.tick();
+        if let Some(&lap) = world.cars[0].laps.first() {
+            return Some(lap);
+        }
+    }
+    None
 }
