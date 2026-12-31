@@ -1,0 +1,17 @@
+{
+  "name": "apex-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "bash scripts/build-wasm.sh",
+    "dev": "vite --host",
+    "build": "npm run wasm && tsc && vite build",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
