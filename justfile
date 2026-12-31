@@ -20,10 +20,15 @@ test-rust:
 
 test-py: setup
     {{py}} maturin develop --release --uv --manifest-path crates/sim-py/Cargo.toml
-    {{py}} pytest crates/sim-py/tests
+    {{py}} pytest crates/sim-py/tests eval
 
 test-web: setup
     cd web && npm run build && npm test
+
+# Score the rule-based driver on the 100 test tracks
+eval: setup
+    {{py}} maturin develop --release --uv --manifest-path crates/sim-py/Cargo.toml
+    {{py}} python eval/evaluate.py
 
 # Web page with live reload; open the network address on a phone or tablet
 dev: setup

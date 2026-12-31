@@ -1,8 +1,10 @@
 mod generate;
+mod grid;
 
 use alloc::vec::Vec;
 
 use crate::Hasher;
+use grid::{Grid, hit};
 
 pub const TRACK_POINTS: usize = 256;
 /// Metres from the centreline to each edge.
@@ -42,6 +44,7 @@ pub struct Track {
     pub left: Vec<[f64; 2]>,
     pub right: Vec<[f64; 2]>,
     pub length: f64,
+    grid: Grid,
 }
 
 /// A position relative to the nearest centreline point.
@@ -81,9 +84,11 @@ impl Track {
                 |(c, t): (&[f64; 2], &[f64; 2])| [c[0] - t[1] * offset, c[1] + t[0] * offset];
             centre.iter().zip(&tangent).map(shift).collect()
         };
+        let (left, right): (Vec<_>, Vec<_>) = (edge(HALF_WIDTH), edge(-HALF_WIDTH));
         Self {
-            left: edge(HALF_WIDTH),
-            right: edge(-HALF_WIDTH),
+            grid: Grid::new([&left, &right]),
+            left,
+            right,
             centre,
             tangent,
             length,
@@ -98,6 +103,26 @@ impl Track {
             hash.f64(value);
         }
         hash.finish()
+    }
+
+    /// Metres from a point to the nearest edge in `direction`, a unit vector, or `range`
+    /// if nothing is closer.
+    pub fn cast(&self, from: [f64; 2], direction: [f64; 2], range: f64) -> f64 {
+        self.grid
+            .cast(from, direction, range)
+            .unwrap_or_else(|| self.cast_all(from, direction, range))
+    }
+
+    /// The same as `cast`, but tests every segment. Slow, and simple enough to trust.
+    pub fn cast_all(&self, from: [f64; 2], direction: [f64; 2], range: f64) -> f64 {
+        let mut nearest = range;
+        for edge in [&self.left, &self.right] {
+            for (i, &to) in edge.iter().enumerate() {
+                let segment = [edge[(i + edge.len() - 1) % edge.len()], to];
+                nearest = hit(&segment, from, direction, nearest);
+            }
+        }
+        nearest
     }
 
     /// Metres between two neighbouring points.

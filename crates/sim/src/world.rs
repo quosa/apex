@@ -1,4 +1,4 @@
-use alloc::{vec, vec::Vec};
+use alloc::{sync::Arc, vec, vec::Vec};
 
 use crate::{
     Action, CarSpec, CarState, HALF_WIDTH, Hasher, LAP_LIMIT, OBSERVATION_SIZE, Projection,
@@ -27,20 +27,21 @@ pub struct Car {
 }
 
 impl Car {
-    fn at_start(track: &Track, spec: CarSpec) -> Self {
-        let ([x, y], [tx, ty]) = (track.centre[0], track.tangent[0]);
+    fn on_centreline(track: &Track, spec: CarSpec, point: usize, speed: f64) -> Self {
+        let ([x, y], [tx, ty]) = (track.centre[point], track.tangent[point]);
         Self {
             spec,
             state: CarState {
                 x,
                 y,
                 heading: libm::atan2(ty, tx),
+                speed,
                 ..CarState::default()
             },
             status: Status::Driving,
             distance: 0.0,
             laps: Vec::new(),
-            position: track.project([x, y], 0),
+            position: track.project([x, y], point),
             requested: Action::default(),
             action: Action::default(),
         }
@@ -70,15 +71,23 @@ impl Car {
 /// One track and the cars on it.
 #[derive(Clone, Debug)]
 pub struct World {
-    track: Track,
+    /// Shared, because hundreds of worlds can use the same track.
+    track: Arc<Track>,
     cars: Vec<Car>,
     tick: u32,
 }
 
 impl World {
     /// A single car standing on the start line.
-    pub fn new(track: Track, spec: CarSpec) -> Self {
-        let cars = vec![Car::at_start(&track, spec)];
+    pub fn new(track: impl Into<Arc<Track>>, spec: CarSpec) -> Self {
+        Self::rolling(track, spec, 0, 0.0)
+    }
+
+    /// A single car on the centreline at `point`, already moving at `speed`. Its laps
+    /// count from there.
+    pub fn rolling(track: impl Into<Arc<Track>>, spec: CarSpec, point: usize, speed: f64) -> Self {
+        let track = track.into();
+        let cars = vec![Car::on_centreline(&track, spec, point, speed)];
         Self {
             track,
             cars,

@@ -35,11 +35,29 @@ State is `f64`. Actions, observations and network weights are `f32`, because tha
 | --- | --- | --- |
 | 2 Rays | `observe.rs`, `rng.rs`, `track/generate.rs` | web: debug overlay layer |
 | 3 Rule-based driver | `drivers.rs`: observation → action | `eval/` seeds, a "watch the bot" switch |
-| 4 Gym | none | `sim-py`: a batch of Worlds stepped in parallel, `eval/` script |
+| 4 Gym | `track/grid.rs`: fast rays | `sim-py/src/gym.rs`: a batch of Worlds stepped in parallel, `eval/evaluate.py` |
 | 5, 6 Learning | none | `train/`, a replay page for the results |
 | 7 Policy | `policy.rs`: forward pass | web: generations and ghost screens |
 | 8 Pack | `contact.rs`, 42-number observation | `train/`: league |
 | 9 Race | `race.rs`: laps, standings, grid | web: race and spectator screens |
+
+## The gym
+
+`apex_sim.Gym` steps many cars with one call from Python, in parallel and without holding Python's lock.
+
+```python
+gym = apex_sim.Gym(seeds=range(1, 301), cars=256, seed=0)
+seen = gym.observe()                               # float32 (256, 16)
+progress, crashed, timed_out = gym.step(actions)   # actions: float32 (256, 2)
+gym.reset(crashed | timed_out)
+```
+
+- **`step` does not reset by itself.** On a time-out the trainer needs the last observation, to estimate the reward that would still have come. A crash and a time-out are reported separately for the same reason.
+- **The seed decides everything.** Each car has its own random generator, so the number of threads does not matter.
+- **The reward belongs to `train/`.** The gym only reports metres of progress.
+- **It refuses the test tracks.** Only `Gym.lineup`, which scoring uses, accepts them.
+
+Rays were nearly all of the cost. `Track::cast` walks an 8 m grid and only tests the edges in the cells it passes. A test checks that it returns exactly the same distances as `Track::cast_all`, which tests every edge. On four cores, 256 cars make about 600,000 decisions a second.
 
 ## The web page
 

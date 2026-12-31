@@ -6,6 +6,7 @@ build-backend = "maturin"
 name = "apex-sim"
 version = "0.1.0"
 requires-python = ">=3.11"
+dependencies = ["numpy>=2"]
 
 [dependency-groups]
 dev = ["maturin>=1.9,<2", "pytest>=8"]
