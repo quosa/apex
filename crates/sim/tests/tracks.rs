@@ -1,6 +1,8 @@
+use core::iter::empty;
+
 use apex_sim::{
-    CarSpec, CarState, HALF_WIDTH, OBSERVATION_SIZE, RAY_ANGLES, RAY_RANGE, Rng, SIM_VERSION,
-    Status, Track, World, drive_lap, observe, rays, replay, rule_based,
+    CarSpec, CarState, HALF_WIDTH, RAY_ANGLES, RAY_RANGE, Rng, SIM_VERSION, Status, Track, World,
+    drive_lap, observe, rays, replay, rule_based,
 };
 use serde::Deserialize;
 
@@ -120,8 +122,9 @@ fn the_observation_is_scaled_as_in_the_plan() {
         steer: -0.25,
         ..CarState::default()
     };
-    let seen = observe(&corridor(), &state, &spec);
-    assert_eq!(seen.len(), 16);
+    let seen = observe(&corridor(), &state, &spec, empty());
+    assert_eq!(seen.len(), 42);
+    assert_eq!(seen[16..], [0.0; 26], "nobody else is there");
     assert_eq!(seen[6], 1.0, "nothing within range straight ahead");
     assert!((seen[12] - (6.0 / 100_f64.to_radians().sin() / 120.0) as f32).abs() < 1e-6);
     assert_eq!(seen[13..], [0.5, -0.5, 1.0]);
@@ -131,7 +134,7 @@ fn the_observation_is_scaled_as_in_the_plan() {
         ..state
     };
     let grip = 25.0 * 0.25_f64.tan() / 2.6 / 14.0;
-    assert!((observe(&corridor(), &slow, &spec)[15] - grip as f32).abs() < 1e-6);
+    assert!((observe(&corridor(), &slow, &spec, empty())[15] - grip as f32).abs() < 1e-6);
 }
 
 #[test]
@@ -248,7 +251,7 @@ struct Tracks {
 struct TrackCase {
     seed: u32,
     hash: String,
-    observation: [f32; OBSERVATION_SIZE],
+    observation: Vec<f32>,
     rule_lap: Option<u32>,
 }
 
@@ -260,7 +263,12 @@ fn generated_tracks_and_observations_match_the_shared_fixture() {
     for case in fixture.tracks {
         let world = World::new(Track::generate(case.seed), CarSpec::default());
         assert_eq!(format!("{:016x}", world.track().hash()), case.hash);
-        assert_eq!(world.observe(0), case.observation, "seed {}", case.seed);
+        assert_eq!(
+            world.observe(0).to_vec(),
+            case.observation,
+            "seed {}",
+            case.seed
+        );
         let lap = drive_lap(Track::generate(case.seed), CarSpec::default(), rule_based);
         assert_eq!(lap, case.rule_lap, "seed {}", case.seed);
     }

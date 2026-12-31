@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import apex_sim  # noqa: E402
 import numpy as np  # noqa: E402
+import pack  # noqa: E402
 import ppo  # noqa: E402
 
 
@@ -69,13 +70,15 @@ def test_the_tracks_for_training_and_checking_are_new_to_the_judge():
     assert not (train & check or train & test_tracks or check & test_tracks)
 
 
-def test_rust_and_pytorch_drive_the_same():
+@pytest.mark.parametrize("inputs", [ppo.SOLO, pack.INPUTS])
+def test_rust_and_pytorch_drive_the_same(inputs):
     torch.manual_seed(1)
-    learner = ppo.Learner()
+    learner = ppo.Learner(inputs)
     with torch.no_grad():
         learner.drive[-1].weight.mul_(100)  # a new network answers almost 0 to everything
-    seen = np.concatenate([apex_sim.Gym([None, 5], 500, seed).observe() for seed in range(2)])
-    ours = learner.drive(torch.from_numpy(seen)).detach().numpy()
+    packs = [apex_sim.PackGym([None, 5], 60, 8, [learner.policy()], seed) for seed in range(2)]
+    seen = np.concatenate([gym.observe() for gym in packs])
+    ours = learner.actions(torch.from_numpy(seen)).mean.detach().numpy()
     assert np.abs(ours).max() > 0.3
     assert np.abs(apex_sim.policy_mean(learner.policy(), seen) - ours).max() < 1e-5
 
@@ -100,12 +103,22 @@ def test_the_driver_in_the_game_answers_the_same_in_pytorch_and_rust():
         recorded.append(gym.observe())
         gym.step(apex_sim.policy_mean(policy, recorded[-1]))
     seen = np.concatenate(recorded)
-    assert seen.shape == (1000, 16)
+    assert seen.shape == (1000, 42)
 
     learner = ppo.Learner()
     parameters = [*learner.drive.parameters(), learner.log_std]
     torch.nn.utils.vector_to_parameters(torch.tensor(policy), parameters)
     assert (learner.policy() == np.float32(policy)).all()
     with torch.no_grad():
-        ours = learner.drive(torch.from_numpy(seen)).numpy()
+        ours = learner.actions(torch.from_numpy(seen)).mean.numpy()
     assert np.abs(apex_sim.policy_mean(policy, seen) - ours).max() < 1e-5
+
+
+def test_the_pack_driver_starts_as_the_driver_that_sees_only_the_road():
+    first = pack.first_driver()
+    learner = pack.widened(first)
+    seen = apex_sim.PackGym([1, 2], 50, 8, [first], 0).observe()
+    assert (seen[:, ppo.SOLO :] != 0).any()
+    same = apex_sim.policy_mean(first, seen) == apex_sim.policy_mean(learner.policy(), seen)
+    assert same.all()
+    assert pack.races(learner.policy().tolist(), first, [30_001, 30_002], 1)["won"] == 0.5

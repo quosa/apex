@@ -1,5 +1,7 @@
 //! Browser binding. Translation only; behaviour belongs in `apex-sim`.
-use apex_sim::{Action, CarSpec, Crowd, Policy, Status, Track, World};
+use std::sync::Arc;
+
+use apex_sim::{Action, CarSpec, Crowd, Policy, Race, Status, Track, World};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(js_name = simVersion)]
@@ -255,6 +257,59 @@ impl Swarm {
     pub fn first_laps(&self) -> Vec<u32> {
         let first = |car: &apex_sim::Car| car.laps.first().copied().unwrap_or(0);
         self.0.world().cars().iter().map(first).collect()
+    }
+}
+
+/// A race of 8 cars between two drivers, who take turns on the starting grid.
+#[wasm_bindgen]
+pub struct Duel(Race);
+
+#[wasm_bindgen]
+impl Duel {
+    /// Cars 0, 2, 4 and 6 are driven by `even`, which starts in front, the others by `odd`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(track_seed: Option<u32>, even: &Driver, odd: &Driver, laps: usize) -> Self {
+        let drivers = [&even.0, &odd.0].map(|policy| Arc::new(policy.clone()));
+        let grid = (0..8).map(|car| drivers[car % 2].clone()).collect();
+        Self(Race::new(track(track_seed), grid, laps))
+    }
+
+    pub fn tick(&mut self) {
+        self.0.tick();
+    }
+
+    pub fn over(&self) -> bool {
+        self.0.over()
+    }
+
+    pub fn now(&self) -> u32 {
+        self.0.world().now()
+    }
+
+    /// The same numbers for each car as `Game.cars`.
+    pub fn cars(&self) -> Vec<f64> {
+        fields(self.0.world())
+    }
+
+    /// The cars from first to last.
+    pub fn order(&self) -> Vec<usize> {
+        self.0.order()
+    }
+
+    /// Laps that each car has finished.
+    pub fn laps(&self) -> Vec<usize> {
+        let cars = self.0.world().cars();
+        cars.iter().map(|car| car.laps.len()).collect()
+    }
+
+    /// Bumps that each car was to blame for.
+    pub fn bumps(&self) -> Vec<u32> {
+        let cars = self.0.world().cars();
+        cars.iter().map(|car| car.caused).collect()
+    }
+
+    pub fn hash(&self) -> String {
+        hex(self.0.world().hash())
     }
 }
 

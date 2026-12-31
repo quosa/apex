@@ -95,6 +95,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("circuit").hidden = phase === "paused" || seed === null;
     find("watch").hidden = phase === "paused" || ai === null;
     find("learn").hidden = phase !== "ready";
+    find("pack").hidden = phase !== "ready";
     find("race").hidden = phase === "paused";
     find("race").textContent = `Ghost: ${opponent ? NAMES[opponent] : "off"}`;
     app.dataset.phase = phase;
@@ -274,7 +275,9 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   find("resume").addEventListener("click", () => setPhase("driving"));
   find("watch").addEventListener("click", () => restart("ai"));
   find("race").addEventListener("click", changeOpponent);
-  find("learn").addEventListener("click", () => (location.hash = seed === null ? "learn" : `learn=${seed}`));
+  for (const screen of ["learn", "pack"]) {
+    find(screen).addEventListener("click", () => (location.hash = seed === null ? screen : `${screen}=${seed}`));
+  }
   find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
   find("circuit").addEventListener("click", () => chooseTrack(null));

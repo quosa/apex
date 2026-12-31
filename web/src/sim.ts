@@ -1,7 +1,7 @@
 // The only file that touches the wasm module.
-import init, { Driver, fingerprint, Game, rayAngles, ruleLap, simVersion, Swarm, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
+import init, { Driver, Duel, fingerprint, Game, rayAngles, ruleLap, simVersion, Swarm, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
 
-export type { Driver, Game, Swarm };
+export type { Driver, Duel, Game, Swarm };
 /** The number of a generated track, or null for the hand-drawn circuit. */
 export type Seed = number | null;
 export type Point = readonly [x: number, y: number];
@@ -43,8 +43,10 @@ export async function loadSim() {
     newGame: (seed: Seed) => new Game(seed),
     newSwarm: (track: Seed, policy: ArrayLike<number>, cars: number, seed: number) =>
       new Swarm(track, Float32Array.from(policy), cars, seed),
-    /** The driver trained for any track. */
-    loadDriver: async () => new Driver(Float32Array.from((await loadLearned("driver.json")).policy)),
+    newDuel: (track: Seed, even: Driver, odd: Driver, laps: number) => new Duel(track, even, odd, laps),
+    /** The driver trained for any track, or the one that then learned to race in a pack. */
+    loadDriver: async (file: "driver.json" | "pack.json" = "driver.json") =>
+      new Driver(Float32Array.from((await loadLearned(file)).policy)),
     replay: (seed: Seed, actions: ArrayLike<number>, ticks: number) =>
       Game.replay(seed, Float32Array.from(actions), ticks),
   };
@@ -61,7 +63,7 @@ export async function loadLearned(file: string) {
 
 export type Sim = Awaited<ReturnType<typeof loadSim>>;
 
-export function readCars(game: Game | Swarm): CarView[] {
+export function readCars(game: Game | Swarm | Duel): CarView[] {
   const data = game.cars();
   const cars: CarView[] = [];
   for (let i = 0; i < data.length; i += FIELDS) {

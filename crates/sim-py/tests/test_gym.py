@@ -23,7 +23,7 @@ def test_shapes_and_types():
     gym = apex_sim.Gym(SEEDS, cars=7, seed=0)
     seen = gym.observe()
     assert len(gym) == 7
-    assert (seen.shape, seen.dtype) == ((7, 16), np.float32)
+    assert (seen.shape, seen.dtype) == ((7, 42), np.float32)
     progress, crashed, timed_out = gym.step(np.zeros((7, 2), np.float32))
     assert (progress.shape, progress.dtype) == ((7,), np.float32)
     assert (crashed.dtype, timed_out.dtype) == (bool, bool)

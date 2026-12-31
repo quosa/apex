@@ -4,6 +4,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 mod gym;
+mod pack;
 
 type CrowdResult = (u32, Vec<f64>, Vec<u32>);
 
@@ -13,6 +14,9 @@ mod module {
 
     #[pymodule_export]
     use super::gym::{Gym, policy_mean, rule_based_batch};
+
+    #[pymodule_export]
+    use super::pack::{PackGym, drive_races};
 
     #[pymodule_export]
     const SIM_VERSION: u32 = ::apex_sim::SIM_VERSION;

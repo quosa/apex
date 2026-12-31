@@ -2,13 +2,22 @@ use alloc::{sync::Arc, vec, vec::Vec};
 
 use crate::{
     Action, CarSpec, CarState, HALF_WIDTH, Hasher, LAP_LIMIT, OBSERVATION_SIZE, Projection,
-    TICKS_PER_DECISION, Track, observe,
+    TICKS_PER_DECISION, TICKS_PER_SECOND, Track, contact::collide, observe,
 };
+
+/// Cars that touch again within this time are still in the same bump.
+const SAME_BUMP: u32 = TICKS_PER_SECOND / 2;
+/// Metres per second. Cars that touch more gently than this just rub.
+const RUB: f64 = 0.5;
+/// Metres between two rows of the starting grid, and from the centreline to each column.
+const GRID_ROW: f64 = 8.0;
+const GRID_SIDE: f64 = 2.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Driving,
-    /// A corner left the track. The car stays where it is.
+    /// A corner left the track. The car stays where it is, and out of the way: the others
+    /// neither see it nor hit it.
     Crashed,
 }
 
@@ -21,6 +30,9 @@ pub struct Car {
     pub distance: f64,
     /// Ticks taken by each finished lap.
     pub laps: Vec<u32>,
+    /// Bumps this car was to blame for, and those it was not.
+    pub caused: u32,
+    pub suffered: u32,
     position: Projection,
     requested: Action,
     action: Action,
@@ -41,6 +53,8 @@ impl Car {
             status: Status::Driving,
             distance: 0.0,
             laps: Vec::new(),
+            caused: 0,
+            suffered: 0,
             position: track.project([x, y], point),
             requested: Action::default(),
             action: Action::default(),
@@ -52,9 +66,8 @@ impl Car {
         self.action
     }
 
-    fn step(&mut self, track: &Track) {
-        self.state.step(&self.spec, self.action);
-
+    /// Finds out where the car is on the track after it moved.
+    fn follow(&mut self, track: &Track) {
         let position = track.project([self.state.x, self.state.y], self.position.index);
         self.distance += track.progress(self.position, position);
         self.position = position;
@@ -75,6 +88,8 @@ pub struct World {
     track: Arc<Track>,
     cars: Vec<Car>,
     tick: u32,
+    /// When each pair of cars last touched. `None` if cars drive through each other.
+    touched: Option<Vec<Option<u32>>>,
 }
 
 impl World {
@@ -101,6 +116,42 @@ impl World {
             track,
             cars,
             tick: 0,
+            touched: None,
+        }
+    }
+
+    /// A race: one car for each of `specs`, on a starting grid behind the line, two by two.
+    /// The first is in front. These cars see and touch each other.
+    pub fn race(track: impl Into<Arc<Track>>, specs: &[CarSpec]) -> Self {
+        let mut world = Self::with_cars(track.into(), CarSpec::default(), 0, 0.0, specs.len());
+        world.touched = Some(vec![None; specs.len() * specs.len()]);
+        for (i, spec) in specs.iter().enumerate() {
+            world.cars[i].spec = spec.clone();
+            let side = if i % 2 == 0 { GRID_SIDE } else { -GRID_SIDE };
+            world.place(i, -(GRID_ROW * i as f64), side, 0.0);
+        }
+        world
+    }
+
+    /// Puts a car on the road at `distance` metres from the start and `side` metres left of
+    /// the centreline, as if it had driven there. It has no laps yet.
+    pub fn place(&mut self, car: usize, distance: f64, side: f64, speed: f64) {
+        let track = &self.track;
+        let points = libm::round(distance / track.spacing());
+        let point = (points as i64).rem_euclid(track.centre.len() as i64) as usize;
+        let [tx, ty] = track.tangent[point];
+        let mut placed = Car::on_centreline(track, self.cars[car].spec.clone(), point, speed);
+        placed.state.x -= side * ty;
+        placed.state.y += side * tx;
+        placed.position = track.project([placed.state.x, placed.state.y], point);
+        placed.distance = points * track.spacing();
+        self.cars[car] = placed;
+        let count = self.cars.len();
+        for other in 0..count {
+            if let Some(touched) = &mut self.touched {
+                touched[car * count + other] = None;
+                touched[other * count + car] = None;
+            }
         }
     }
 
@@ -114,8 +165,12 @@ impl World {
 
     /// What the driver of `car` sees right now.
     pub fn observe(&self, car: usize) -> [f32; OBSERVATION_SIZE] {
-        let car = &self.cars[car];
-        observe(&self.track, &car.state, &car.spec)
+        let me = &self.cars[car];
+        let others = self.cars.iter().enumerate().filter(|&(i, other)| {
+            self.touched.is_some() && i != car && other.status == Status::Driving
+        });
+        let others = others.map(|(_, other)| (&other.state, &other.spec));
+        observe(&self.track, &me.state, &me.spec, others)
     }
 
     /// Ticks since the start.
@@ -146,13 +201,52 @@ impl World {
             if decides {
                 car.action = car.requested;
             }
+            if car.status == Status::Driving {
+                car.state.step(&car.spec, car.action);
+            }
+        }
+        self.collide();
+        for car in &mut self.cars {
             if car.status == Status::Crashed {
                 continue;
             }
-            car.step(&self.track);
+            car.follow(&self.track);
             let line = self.track.length * (car.laps.len() + 1) as f64;
             if car.status == Status::Driving && car.distance >= line {
                 car.laps.push(self.tick - car.laps.iter().sum::<u32>());
+            }
+        }
+    }
+
+    fn collide(&mut self) {
+        let Some(touched) = &mut self.touched else {
+            return;
+        };
+        let count = self.cars.len();
+        for second in 1..count {
+            let (before, rest) = self.cars.split_at_mut(second);
+            let b = &mut rest[0];
+            for (first, a) in before.iter_mut().enumerate() {
+                if a.status == Status::Crashed || b.status == Status::Crashed {
+                    continue;
+                }
+                let Some(hit) = collide(&mut a.state, &a.spec, &mut b.state, &b.spec) else {
+                    continue;
+                };
+                if hit.speed < RUB {
+                    continue;
+                }
+                let last = touched[first * count + second].replace(self.tick);
+                if last.is_some_and(|last| self.tick - last <= SAME_BUMP) {
+                    continue;
+                }
+                let (guilty, victim) = if hit.first_to_blame {
+                    (&mut *a, &mut *b)
+                } else {
+                    (&mut *b, &mut *a)
+                };
+                guilty.caused += 1;
+                victim.suffered += 1;
             }
         }
     }

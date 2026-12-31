@@ -68,11 +68,15 @@ SCORED_CARS = 64
 STEERING = 14  # its place in the observation
 
 
-def network(outputs: int, last_gain: float) -> nn.Sequential:
-    sizes = [(16, 64, 2**0.5), (64, 64, 2**0.5), (64, outputs, last_gain)]
+# A car alone on the road sees 16 numbers. The other 26 of the observation are about cars.
+SOLO = 16
+
+
+def network(inputs: int, outputs: int, last_gain: float) -> nn.Sequential:
+    sizes = [(inputs, 64, 2**0.5), (64, 64, 2**0.5), (64, outputs, last_gain)]
     layers = []
-    for inputs, outs, gain in sizes:
-        layer = nn.Linear(inputs, outs)
+    for ins, outs, gain in sizes:
+        layer = nn.Linear(ins, outs)
         nn.init.orthogonal_(layer.weight, gain)
         nn.init.zeros_(layer.bias)
         layers += [layer, nn.Tanh()]
@@ -82,17 +86,18 @@ def network(outputs: int, last_gain: float) -> nn.Sequential:
 class Learner(nn.Module):
     """Two separate networks: one drives, the other estimates the reward still to come."""
 
-    def __init__(self):
+    def __init__(self, inputs: int = SOLO):
         super().__init__()
-        self.drive = network(2, last_gain=0.01)
-        self.value = network(1, last_gain=1.0)
+        self.inputs = inputs
+        self.drive = network(inputs, 2, last_gain=0.01)
+        self.value = network(inputs, 1, last_gain=1.0)
         self.log_std = nn.Parameter(torch.full((2,), FIRST_LOG_STD))
 
     def actions(self, seen: torch.Tensor) -> Normal:
-        return Normal(self.drive(seen), self.log_std.exp())
+        return Normal(self.drive(seen[:, : self.inputs]), self.log_std.exp())
 
     def values(self, seen: torch.Tensor) -> torch.Tensor:
-        return self.value(seen).squeeze(-1)
+        return self.value(seen[:, : self.inputs]).squeeze(-1)
 
     def policy(self) -> np.ndarray:
         """The driving part as one flat list, in the order crates/sim/src/policy.rs reads."""

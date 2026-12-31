@@ -575,6 +575,57 @@ button[aria-pressed="true"] {
   background: var(--accent);
 }
 
+/* The race between two drivers */
+
+.facts table {
+  border-spacing: 0;
+}
+
+.facts th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.facts td,
+.facts thead th {
+  padding-left: 0.75rem;
+  text-align: right;
+}
+
+.facts td {
+  font-weight: 600;
+}
+
+.facts .new th {
+  color: #ffc83d;
+}
+
+.facts .old th {
+  color: #6cc8ff;
+}
+
+.order {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0.2rem;
+}
+
+.order button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  color: #1c1f23;
+  background: #ffc83d;
+}
+
+.order button[data-team="old"] {
+  background: #6cc8ff;
+}
+
+.order button[aria-pressed="true"] {
+  outline: 3px solid #fff;
+}
+
 /* Phones held sideways: the track in the middle, with all the height. */
 @media (min-width: 30.01rem) and (max-height: 30rem) {
   .learn {

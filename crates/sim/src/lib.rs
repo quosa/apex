@@ -11,11 +11,13 @@ extern crate alloc;
 
 mod assist;
 mod car;
+mod contact;
 mod crowd;
 mod drivers;
 mod hash;
 mod observe;
 mod policy;
+mod race;
 mod rng;
 mod track;
 mod world;
@@ -25,15 +27,19 @@ pub use car::{Action, CarSpec, CarState};
 pub use crowd::Crowd;
 pub use drivers::rule_based;
 pub use hash::{Hasher, fingerprint};
-pub use observe::{OBSERVATION_SIZE, RAY_ANGLES, RAY_COUNT, RAY_RANGE, SPEED_SCALE, observe, rays};
-pub use policy::{POLICY_SIZE, Policy};
+pub use observe::{
+    CAR_RANGE, OBSERVATION_SIZE, RAY_ANGLES, RAY_COUNT, RAY_RANGE, SOLO_SIZE, SPEED_SCALE, observe,
+    rays,
+};
+pub use policy::{POLICY_SIZE, Policy, SOLO_POLICY_SIZE};
+pub use race::Race;
 pub use rng::Rng;
 pub use track::{HALF_WIDTH, Projection, TRACK_POINTS, Track};
 pub use world::{Car, Status, World, drive_lap, replay};
 
 /// Bump when the observation, the action or the physics changes.
 /// Older policy files and replays are then invalid.
-pub const SIM_VERSION: u32 = 3;
+pub const SIM_VERSION: u32 = 4;
 
 pub const TICKS_PER_SECOND: u32 = 60;
 /// A driver that needs longer than two minutes for a lap has failed.

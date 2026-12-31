@@ -9,7 +9,7 @@ fn main() {
             serde_json::json!({
                 "seed": seed,
                 "hash": format!("{:016x}", world.track().hash()),
-                "observation": world.observe(0),
+                "observation": world.observe(0).to_vec(),
                 "rule_lap": drive_lap(Track::generate(seed), CarSpec::default(), rule_based),
             })
         })

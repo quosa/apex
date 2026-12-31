@@ -90,14 +90,7 @@ impl Gym {
                 "needs at least one track and one car",
             ));
         }
-        if let Some(test) = seeds
-            .iter()
-            .flatten()
-            .find(|seed| TEST_SEEDS.contains(seed))
-        {
-            let text = format!("track {test} is a test track; never train on it");
-            return Err(PyValueError::new_err(text));
-        }
+        refuse_test_tracks(&seeds)?;
         Ok(py.detach(|| {
             let tracks = generate(&seeds);
             let mut seeder = Rng::new(seed);
@@ -147,7 +140,7 @@ impl Gym {
         self.slots.len()
     }
 
-    /// What each car sees: float32, one row of 16 numbers per car.
+    /// What each car sees: float32, one row of 42 numbers per car.
     fn observe<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray2<f32>> {
         let seen = py.detach(|| {
             let mut seen = Array2::zeros((self.slots.len(), OBSERVATION_SIZE));
@@ -253,7 +246,16 @@ impl Gym {
     }
 }
 
-fn generate(seeds: &[Option<u32>]) -> Vec<Arc<Track>> {
+pub fn refuse_test_tracks(seeds: &[Option<u32>]) -> PyResult<()> {
+    let mut numbers = seeds.iter().flatten();
+    if let Some(test) = numbers.find(|seed| TEST_SEEDS.contains(seed)) {
+        let text = format!("track {test} is a test track; never train on it");
+        return Err(PyValueError::new_err(text));
+    }
+    Ok(())
+}
+
+pub fn generate(seeds: &[Option<u32>]) -> Vec<Arc<Track>> {
     let track = |seed: &Option<u32>| Arc::new(seed.map_or_else(Track::circuit, Track::generate));
     seeds.par_iter().map(track).collect()
 }
