@@ -9,6 +9,7 @@ interface Snapshot {
   hash: string;
   actions: number[];
   car: CarView;
+  pixelsPerMetre: number;
 }
 declare const apex: { sim: Sim; snapshot(): Snapshot };
 
@@ -117,21 +118,32 @@ for (const text of ["normal", "wide"]) {
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
-    // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
-    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [375, 667], [375, 553], [1180, 820]] as const) {
+    // 870x287 is a recent iPhone held sideways in Safari with its tab bar.
+  // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
+    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [870, 287], [375, 667], [375, 553], [1180, 820]] as const) {
       await page.setViewportSize({ width, height });
       for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
-        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const box = await page.locator(`[data-${name}]`).boundingBox();
+      if (name === "senses" && !box) continue; // Hidden on a low screen while a message shows.
+      if (!box) throw new Error(`${name} is missing`);
         const where = `${name} at ${width}x${height}`;
         expect(box.x, where).toBeGreaterThanOrEqual(0);
         expect(box.y, where).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, where).toBeLessThanOrEqual(width);
         expect(box.y + box.height, where).toBeLessThanOrEqual(height);
       }
-      // The first thing a player reads must not cover a button or the map.
+      const map = (await page.locator("[data-map]").boundingBox())!;
+    const gas = (await page.locator("[data-gas]").boundingBox())!;
+    expect(map.y + map.height, `map covers gas at ${width}x${height}`).toBeLessThanOrEqual(gas.y);
+    const senses = await page.locator("[data-senses]").boundingBox();
+    const base = (await page.locator("[data-base]").boundingBox())!;
+    if (senses) expect(senses.y + senses.height, `senses cover the stick at ${width}x${height}`).toBeLessThanOrEqual(base.y);
+    // The first thing a player reads must not cover a button or the map.
       const message = (await page.locator("[data-message]").boundingBox())!;
       for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
-        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const box = await page.locator(`[data-${name}]`).boundingBox();
+      if (name === "senses" && !box) continue; // Hidden on a low screen while a message shows.
+      if (!box) throw new Error(`${name} is missing`);
         const apart =
           box.x >= message.x + message.width ||
           box.x + box.width <= message.x ||
@@ -239,4 +251,23 @@ test("the bot can be watched, laps in its announced time, and hands the car back
   await page.getByRole("button", { name: "Drive yourself" }).click();
   await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
   expect((await snapshot(page)).botDrives).toBe(false);
+});
+
+test("the road stays wide enough to read on a phone held sideways in Safari", async ({ page }) => {
+  await page.setViewportSize({ width: 870, height: 287 });
+  await page.keyboard.down("ArrowUp");
+  await driveUntil(page, (now) => now.car.speed > 24);
+  const { pixelsPerMetre } = await snapshot(page);
+  // The road is 12 m wide.
+  expect(12 * pixelsPerMetre).toBeGreaterThan(60);
+});
+
+test("the page can fill the screen where the browser allows it", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Safari on iPhone does not allow it");
+  await page.getByRole("button", { name: "Full screen" }).click();
+  await page.waitForFunction(() => document.fullscreenElement !== null);
+  await expect(page.locator("[data-fullscreen]")).toBeHidden();
+  await page.keyboard.press("f");
+  await page.waitForFunction(() => document.fullscreenElement === null);
+  await expect(page.locator("[data-fullscreen]")).toBeVisible();
 });

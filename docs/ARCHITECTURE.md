@@ -77,6 +77,7 @@ TypeScript draws, reads input and shows text. It never computes physics or an ob
 
 - **Steering is a floating stick** on the left half: put a thumb anywhere and slide. **Gas and brake** are on the right, and a thumb can slide between them.
 - The stick is scaled by speed. At 50 m/s the tyres saturate at under 1° of steering, so a raw mapping would make nearly all of the stick's travel useless. `assist.rs` maps full stick to a little more than the grip limit. The core records the resulting action, so replays do not depend on the assist.
+- On a low screen, a phone held sideways, the camera shows less road ahead and draws it larger.
 - The camera turns with the car, so "slide right" is always "turn right". A button switches to a fixed north-up view.
 - The smallest supported screen is an iPhone 6: 375 × 667, less what Safari's bars take.
 - Works in portrait and landscape, respects the notch and home bar, and pauses when the page is hidden. "Add to Home Screen" gives full screen, which iPhone Safari does not otherwise allow.

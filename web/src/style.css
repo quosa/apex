@@ -196,6 +196,13 @@ button[aria-pressed="true"] {
   margin-top: 0.75rem;
 }
 
+/* Only worth the space where Safari's bars take most of the screen. */
+.tip {
+  display: none;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
 .message button {
   background: rgb(255 255 255 / 0.18);
   pointer-events: auto;
@@ -366,14 +373,68 @@ button[aria-pressed="true"] {
     max-width: 94vw;
     padding: 0.75rem 1rem;
   }
+
+  /* Only small iPhones are this short, and they cannot use it. */
+  [data-fullscreen] {
+    display: none;
+  }
 }
 
-/* Phones held sideways: below the buttons, and between the readouts and the map. */
+/* Phones held sideways. */
 @media (min-width: 30.01rem) and (max-height: 30rem) {
+  /* Below the buttons, and between the readouts and the map. */
   .message {
     top: calc(var(--top) + 3.25rem);
     max-width: max(15rem, min(22rem, 100vw - 24rem));
     transform: translateX(-50%);
-    padding: 0.75rem 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .message .choices {
+    margin-top: 0.5rem;
+  }
+
+  .tip {
+    display: block;
+  }
+
+  /* The car is low on the screen; the stick's corner is free while the bot drives. */
+  .watching {
+    left: var(--left);
+    transform: none;
+  }
+
+  .map {
+    width: 5.5rem;
+  }
+}
+
+/* The same in Safari with its tab bar, which leaves less than 300px. */
+@media (min-width: 30.01rem) and (max-height: 20rem) {
+  .left {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  /* Wide rather than high, so that the car stays in view. */
+  .message {
+    max-width: max(15rem, min(28rem, 100vw - 24rem));
+  }
+
+  /* There is no room for both the readings and a message. */
+  #app:not([data-phase="driving"]) .senses {
+    display: none;
+  }
+
+  .map {
+    width: 4.5rem;
+  }
+
+  .pedal {
+    height: 5.5rem;
+  }
+
+  .pedal.gas {
+    height: 6.5rem;
   }
 }

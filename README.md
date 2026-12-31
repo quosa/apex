@@ -21,6 +21,8 @@ One Rust simulation is compiled twice: to native code for training in PyTorch, a
 
 The address holds the track number (`#track=123`), so a link opens the same track for someone else.
 
+For full screen on an iPhone, choose **Share → Add to Home Screen** and open the game from there. Elsewhere, use the Full screen button or F.
+
 The site is published from `main`. This needs one setting, once: **Settings → Pages → Source → GitHub Actions**.
 
 ## Develop
