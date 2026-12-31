@@ -3,6 +3,7 @@ import type { CarView, Sim } from "../src/sim";
 
 interface Snapshot {
   phase: string;
+  seed: number | null;
   ticks: number;
   hash: string;
   actions: number[];
@@ -27,24 +28,39 @@ async function finger(page: Page, area: string, type: string, x: number, y: numb
   );
 }
 
+/**
+ * Lets the game run until `done`, for at most 10 seconds of game time. The page clock is
+ * under our control, so a machine that draws slowly gives the same result as a fast one.
+ */
+async function driveUntil(page: Page, done: (now: Snapshot) => boolean) {
+  for (let step = 0; step < 100; step++) {
+    if (done(await snapshot(page))) return;
+    await page.clock.runFor(100);
+  }
+  const { phase, car } = await snapshot(page);
+  throw new Error(`Never happened. Phase ${phase}, car ${JSON.stringify(car)}`);
+}
+
 test.beforeEach(async ({ page }) => {
+  await page.clock.install();
   await page.goto("/");
   await page.waitForFunction(() => "apex" in window);
 });
 
 test("keyboard: drive, steer, crash, try again, and replay to the same state", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
   expect((await snapshot(page)).ticks).toBe(0);
 
   await page.keyboard.down("ArrowUp");
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBeGreaterThan(8);
+  await driveUntil(page, (now) => now.car.speed > 8);
   await page.keyboard.down("ArrowRight");
+  await driveUntil(page, (now) => now.phase === "crashed");
   await expect(page.getByRole("heading", { name: "Off the track" })).toBeVisible();
 
   const end = await snapshot(page);
   expect(end.car.heading).toBeLessThan(0);
   const repeated = await page.evaluate(
-    ({ actions, ticks }) => apex.sim.replay(actions, ticks).hash(),
+    ({ actions, ticks }) => apex.sim.replay(null, actions, ticks).hash(),
     end,
   );
   expect(repeated).toBe(end.hash);
@@ -52,7 +68,7 @@ test("keyboard: drive, steer, crash, try again, and replay to the same state", a
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("ArrowUp");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
   expect((await snapshot(page)).car.speed).toBe(0);
 });
 
@@ -69,49 +85,64 @@ test("touch: both thumbs work at once, and a thumb slides from gas to brake", as
   const [brakeX, brakeY] = await middle("brake");
 
   await finger(page, "pedals", "pointerdown", gasX, gasY, 1);
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBeGreaterThan(4);
+  await driveUntil(page, (now) => now.car.speed > 4);
   await finger(page, "stick", "pointerdown", 100, 300, 2);
   await finger(page, "stick", "pointermove", 60, 300, 2);
-  await expect.poll(async () => (await snapshot(page)).car.steer).toBeGreaterThan(0.01);
+  await driveUntil(page, (now) => now.car.steer > 0.01);
   await finger(page, "stick", "pointermove", 160, 300, 2);
-  await expect.poll(async () => (await snapshot(page)).car.steer).toBeLessThan(-0.01);
+  await driveUntil(page, (now) => now.car.steer < -0.01);
   await finger(page, "stick", "pointerup", 160, 300, 2);
 
   await finger(page, "pedals", "pointermove", brakeX, brakeY, 1);
-  await expect.poll(async () => (await snapshot(page)).car.speed).toBe(0);
+  await driveUntil(page, (now) => now.car.speed === 0);
   expect((await snapshot(page)).phase).toBe("driving");
 });
 
 test("the page pauses when it loses focus", async ({ page }) => {
   await page.keyboard.down("ArrowUp");
-  await expect.poll(async () => (await snapshot(page)).phase).toBe("driving");
+  await driveUntil(page, (now) => now.phase === "driving");
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
 });
 
-test("controls and readouts fit on the screen in both orientations", async ({ page }) => {
-  await finger(page, "stick", "pointerdown", 100, 300, 9);
-  await finger(page, "stick", "pointerup", 100, 300, 9);
-  for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
-    await page.setViewportSize({ width, height });
-    for (const name of ["lap", "speed", "camera", "restart", "map", "gas", "brake", "base"]) {
-      const box = (await page.locator(`[data-${name}]`).boundingBox())!;
-      const where = `${name} at ${width}x${height}`;
-      expect(box.x, where).toBeGreaterThanOrEqual(0);
-      expect(box.y, where).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, where).toBeLessThanOrEqual(width);
-      expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+// Fonts differ between devices, so the layout needs room for wider text.
+for (const text of ["normal", "wide"]) {
+  test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
+    if (text === "wide") {
+      await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" });
     }
-  }
-});
+    await finger(page, "stick", "pointerdown", 100, 300, 9);
+    await finger(page, "stick", "pointerup", 100, 300, 9);
+    await page.getByRole("button", { name: "Rays" }).click();
+    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
+        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const where = `${name} at ${width}x${height}`;
+        expect(box.x, where).toBeGreaterThanOrEqual(0);
+        expect(box.y, where).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+        expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+      }
+      // The first thing a player reads must not cover a button or the map.
+      const message = (await page.locator("[data-message]").boundingBox())!;
+      for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
+        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const apart =
+          box.x >= message.x + message.width ||
+          box.x + box.width <= message.x ||
+          box.y >= message.y + message.height ||
+          box.y + box.height <= message.y;
+        expect(apart, `message covers ${name} at ${width}x${height}`).toBe(true);
+      }
+    }
+  });
+}
 
 test("touch: a full lap can be driven, timed and saved as the best", async ({ page }) => {
   test.setTimeout(120_000);
   // The page clock runs faster than real time; every tick and frame still happens.
   await page.setViewportSize({ width: 480, height: 270 });
-  await page.clock.install();
-  await page.goto("/");
-  await page.waitForFunction(() => "apex" in window);
   await finger(page, "pedals", "pointerdown", 400, 200, 1);
   await finger(page, "stick", "pointerdown", 100, 200, 2);
 
@@ -119,7 +150,7 @@ test("touch: a full lap can be driven, timed and saved as the best", async ({ pa
   for (let decision = 0; decision < 1500 && (await lapsDone()) === "–"; decision++) {
     await page.evaluate(() => {
       const { car } = apex.snapshot();
-      const flat = apex.sim.newGame().centre();
+      const flat = apex.sim.newGame(null).centre();
       const count = flat.length / 2;
       const point = (i: number) => [flat[2 * (i % count)]!, flat[2 * (i % count) + 1]!] as const;
       const distance = (i: number) => Math.hypot(point(i)[0] - car.x, point(i)[1] - car.y);
@@ -148,4 +179,40 @@ test("touch: a full lap can be driven, timed and saved as the best", async ({ pa
   await expect(page.locator("[data-best]")).toHaveText(last!);
   await page.goto("/");
   await expect(page.locator("[data-best]")).toHaveText(last!);
+});
+
+test("a new track can be driven, survives a reload, and leads back to the circuit", async ({ page }) => {
+  await page.getByRole("button", { name: "New track" }).click();
+  const { seed } = await snapshot(page);
+  expect(seed).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: `Track ${seed}` })).toBeVisible();
+
+  await page.keyboard.down("ArrowUp");
+  await driveUntil(page, (now) => now.car.speed > 5);
+  await page.keyboard.up("ArrowUp");
+  const end = await snapshot(page);
+  const repeated = await page.evaluate(
+    ({ seed, actions, ticks }) => apex.sim.replay(seed, actions, ticks).hash(),
+    end,
+  );
+  expect(repeated).toBe(end.hash);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `Track ${seed}` })).toBeVisible();
+  await page.getByRole("button", { name: "Circuit" }).click();
+  await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
+  expect((await snapshot(page)).seed).toBeNull();
+});
+
+test("the rays overlay shows what the car sees", async ({ page }) => {
+  const senses = page.locator("[data-senses]");
+  await expect(senses).toBeHidden();
+  await page.getByRole("button", { name: "Rays" }).click();
+  await expect(senses).toBeVisible();
+  await page.keyboard.down("ArrowUp");
+  await driveUntil(page, (now) => now.car.speed > 10);
+  await expect(page.locator("[data-seen-speed]")).toHaveText(/^0\.2\d$/);
+  await expect(page.locator("[data-progress]")).toHaveText(/^[1-9]%$/);
+  await page.getByRole("button", { name: "Rays" }).click();
+  await expect(senses).toBeHidden();
 });

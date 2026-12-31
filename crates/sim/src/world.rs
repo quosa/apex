@@ -1,6 +1,9 @@
 use alloc::{vec, vec::Vec};
 
-use crate::{Action, CarSpec, CarState, HALF_WIDTH, Hasher, Projection, TICKS_PER_DECISION, Track};
+use crate::{
+    Action, CarSpec, CarState, HALF_WIDTH, Hasher, OBSERVATION_SIZE, Projection,
+    TICKS_PER_DECISION, Track, observe,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -89,6 +92,12 @@ impl World {
 
     pub fn cars(&self) -> &[Car] {
         &self.cars
+    }
+
+    /// What the driver of `car` sees right now.
+    pub fn observe(&self, car: usize) -> [f32; OBSERVATION_SIZE] {
+        let car = &self.cars[car];
+        observe(&self.track, &car.state, &car.spec)
     }
 
     /// Ticks since the start.

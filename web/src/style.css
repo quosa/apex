@@ -84,7 +84,34 @@ button:focus-visible {
   padding: 0 0.75rem;
 }
 
+.left {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.senses {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 0.75rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.senses dd {
+  margin: 0;
+  min-width: 2.75rem;
+  text-align: right;
+  font-weight: 600;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #1c1f23;
+}
+
 .times,
+.senses,
 .speed {
   padding: 0.4rem 0.75rem;
   border-radius: 0.6rem;
@@ -160,11 +187,22 @@ button:focus-visible {
   display: none;
 }
 
-.message button {
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+.message button {
+  background: rgb(255 255 255 / 0.18);
+  pointer-events: auto;
+}
+
+.message button.main {
   background: var(--accent);
   color: #1c1f23;
-  pointer-events: auto;
 }
 
 /* Touch controls */
@@ -269,6 +307,22 @@ button:focus-visible {
     width: 5.5rem;
   }
 
+  /* Hangs below the times without widening their column. */
+  .left {
+    position: relative;
+  }
+
+  .senses {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    width: max-content;
+  }
+
+  /* Clear of the buttons and the map above it. */
+  .message {
+    top: 55%;
+  }
+
   #app {
     --stick-width: 8.5rem;
     --pedal-width: 4.25rem;
@@ -276,5 +330,25 @@ button:focus-visible {
 
   .pedals {
     gap: 0.5rem;
+  }
+}
+
+/* The smallest phones: just above the pedals. */
+@media (max-width: 30rem) and (max-height: 40rem) {
+  .message {
+    top: auto;
+    bottom: calc(var(--bottom) + 8.5rem);
+    transform: translateX(-50%);
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* Phones held sideways: below the buttons, and between the readouts and the map. */
+@media (min-width: 30.01rem) and (max-height: 30rem) {
+  .message {
+    top: calc(var(--top) + 3.25rem);
+    max-width: max(15rem, min(22rem, 100vw - 24rem));
+    transform: translateX(-50%);
+    padding: 0.75rem 1rem;
   }
 }

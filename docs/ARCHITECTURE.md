@@ -18,6 +18,7 @@ Whoever drives a car produces the same thing: an `Action { steer, pedal }`, both
 
 - **`World` always holds a list of cars**, even when there is one. Milestone 8 adds contact between them and milestone 9 adds a grid.
 - **`CarSpec` belongs to each car.** Power and grip are data, so the ±20% variation in milestone 9 needs no new physics.
+- **A generated track is just its seed**, a 32-bit number. The page offers 1 to 9999, and milestone 3 has to pick its test seeds outside that range. Corners are measured between neighbouring road segments; the prototype measured smoothed tangents, which let corners down to 6 m radius past its 10 m limit.
 - **A replay is the track plus the actions.** Ghosts, regression tests and the native/wasm check all use it. It also lets milestones 4 to 6 show trained cars in the browser before the network itself runs there in milestone 7.
 
 Positive steering is a left turn (counter-clockwise, y up), as in the prototype. The web page converts from "right is positive" in one place, `crates/sim/src/assist.rs`.
@@ -48,7 +49,7 @@ web/src
   sim.ts           the only file that touches the wasm module
   loop.ts          real time → fixed 60 Hz ticks, plus the interpolation fraction
   input/           keyboard and touch, both produce { stick, pedal }
-  render/          camera and draw functions: track, car, marks, minimap
+  render/          camera and draw functions: track, car, marks, minimap, rays
   screens/         one file per screen; drive.ts is the first
 ```
 
@@ -88,6 +89,9 @@ versions/m1/                    frozen full source of milestone 1
 `fixtures/` holds JSON that cargo, pytest and the browser tests all read. Each runs the same input through its own build and must reach the same hash:
 
 - `fingerprint.json`: a chain of sin, cos, tan and square roots. If this fails, the maths differs.
-- `lap.json`: a recorded lap. If only this fails, the physics differs. Regenerate it with `just record` after a deliberate physics change, together with a new `SIM_VERSION`.
+- `lap.json`: a recorded lap. If only this fails, the physics differs.
+- `tracks.json`: generated tracks and what a car sees at the start of each. If this fails, the generator or the rays differ.
+
+Record the last two again with `just record` after a deliberate change to the simulation, together with a new `SIM_VERSION`.
 
 CI runs the browser tests in Chromium and in WebKit, the engine behind Safari on iPhone and iPad.

@@ -1,4 +1,8 @@
+mod generate;
+
 use alloc::vec::Vec;
+
+use crate::Hasher;
 
 pub const TRACK_POINTS: usize = 256;
 /// Metres from the centreline to each edge.
@@ -59,7 +63,10 @@ impl Track {
     pub fn from_control_points(control: &[[f64; 2]]) -> Self {
         let curve = catmull_rom(control);
         let (centre, length) = space_evenly(&curve);
+        Self::from_centreline(centre, length)
+    }
 
+    fn from_centreline(centre: Vec<[f64; 2]>, length: f64) -> Self {
         let n = centre.len();
         let tangent: Vec<_> = (0..n)
             .map(|i| {
@@ -81,6 +88,16 @@ impl Track {
             tangent,
             length,
         }
+    }
+
+    /// Equal hashes mean bit-identical tracks. Everything else follows from the centreline.
+    pub fn hash(&self) -> u64 {
+        let mut hash = Hasher::default();
+        hash.f64(self.length);
+        for &value in self.centre.as_flattened() {
+            hash.f64(value);
+        }
+        hash.finish()
     }
 
     /// Metres between two neighbouring points.

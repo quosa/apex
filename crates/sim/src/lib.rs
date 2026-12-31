@@ -12,18 +12,22 @@ extern crate alloc;
 mod assist;
 mod car;
 mod hash;
+mod observe;
+mod rng;
 mod track;
 mod world;
 
 pub use assist::steer_for_stick;
 pub use car::{Action, CarSpec, CarState};
 pub use hash::{Hasher, fingerprint};
+pub use observe::{OBSERVATION_SIZE, RAY_ANGLES, RAY_COUNT, RAY_RANGE, observe, rays};
+pub use rng::Rng;
 pub use track::{HALF_WIDTH, Projection, TRACK_POINTS, Track};
 pub use world::{Car, Status, World, replay};
 
 /// Bump when the observation, the action or the physics changes.
 /// Older policy files and replays are then invalid.
-pub const SIM_VERSION: u32 = 2;
+pub const SIM_VERSION: u32 = 3;
 
 pub const TICKS_PER_SECOND: u32 = 60;
 /// Drivers act on every 4th tick, which is 15 times a second.

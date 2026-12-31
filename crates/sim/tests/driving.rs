@@ -100,25 +100,3 @@ fn full_stick_reaches_the_grip_limit_at_any_speed() {
         assert!(sideways > -1.31 * spec.grip, "{speed}");
     }
 }
-
-#[test]
-fn the_circuit_is_drivable() {
-    let track = Track::circuit();
-    let n = track.centre.len();
-    let gap = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
-    assert!((700.0..1200.0).contains(&track.length), "{}", track.length);
-    for i in 0..n {
-        let (a, b) = (track.tangent[i], track.tangent[(i + 1) % n]);
-        let turn = (a[0] * b[1] - a[1] * b[0]).asin().abs();
-        assert!(track.spacing() / turn > 10.0, "corner too tight at {i}");
-        assert!((gap(track.centre[i], track.centre[(i + 1) % n]) - track.spacing()).abs() < 0.1);
-        for j in 0..n {
-            let along = i.abs_diff(j).min(n - i.abs_diff(j)) as f64 * track.spacing();
-            let space = gap(track.centre[i], track.centre[j]);
-            assert!(
-                along < 45.0 || space > 2.0 * HALF_WIDTH + 4.0,
-                "overlap at {i}, {j}"
-            );
-        }
-    }
-}
