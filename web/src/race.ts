@@ -1,6 +1,6 @@
-import { type CarView, type Driver, type Game, readCars, type Seed, type Sim } from "./sim";
+import { type CarView, type Game, readCars, type Seed, type Sim } from "./sim";
 
-/** The learned driver as a ghost: on the same track at the same time, but nothing to bump into. */
+/** An opponent as a ghost: on the same track at the same time, but nothing to bump into. */
 export class Ghost {
   now: CarView;
   before: CarView;
@@ -16,7 +16,8 @@ export class Ghost {
   constructor(
     sim: Sim,
     seed: Seed,
-    private driver: Driver,
+    /** Sets the controls of the car, before every tick. */
+    private drive: (game: Game) => void,
   ) {
     this.game = sim.newGame(seed);
     this.now = this.before = readCars(this.game)[0]!;
@@ -24,7 +25,7 @@ export class Ghost {
 
   /** Goes on by one tick. `distance` is how far the player has driven. */
   tick(distance: number) {
-    this.game.controlByDriver(this.driver);
+    this.drive(this.game);
     this.game.tick();
     this.before = this.now;
     this.now = readCars(this.game)[0]!;

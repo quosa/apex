@@ -14,6 +14,7 @@ import { Ghost } from "../race";
 import { type CarView, type Driver, type Game, readCars, readCarSize, readTrack, type Seed, type Sim } from "../sim";
 import template from "./drive.html?raw";
 
+const NAMES = { bot: "bot", ai: "AI" } as const;
 const CAR_COLOUR = "#ffc83d";
 const GHOST_COLOUR = "#6cc8ff";
 /** Every version shares one origin, so the key names the version. */
@@ -23,6 +24,8 @@ const PLAYER_TRACKS = 9999;
 
 /** Who is at the wheel: the player, the rule-based driver or the learned one. */
 type Pilot = "player" | "bot" | "ai";
+
+type Opponent = Exclude<Pilot, "player">;
 
 type Phase = "ready" | "driving" | "paused" | "crashed";
 
@@ -47,8 +50,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   let botLap: number | null = null;
   let ai: Driver | null = null;
   let aiLap: number | null = null;
-  /** Whether the player races against the learned driver, and its car while they do. */
-  let racing = false;
+  /** Who the player races against, and that car while they do. */
+  let opponent: Opponent | null = null;
   let ghost: Ghost | null = null;
 
   let marks = new Marks();
@@ -92,8 +95,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("circuit").hidden = phase === "paused" || seed === null;
     find("watch").hidden = phase === "paused" || ai === null;
     find("learn").hidden = phase !== "ready";
-    find("race").hidden = phase === "paused" || ai === null;
-    find("race").textContent = racing ? "Drive alone" : "Race AI";
+    find("race").hidden = phase === "paused";
+    find("race").textContent = `Ghost: ${opponent ? NAMES[opponent] : "off"}`;
     app.dataset.phase = phase;
     find("watching").hidden = pilot === "player" || phase !== "driving";
     find("pilot").textContent = pilot === "ai" ? "The AI is driving" : "The bot is driving";
@@ -114,9 +117,10 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     now = before = readCars(game)[0]!;
     lapsShown = 0;
     ghost?.free();
-    ghost = racing && ai && pilot === "player" ? new Ghost(sim, seed, ai) : null;
+    const rival = pilot === "player" ? opponent : null;
+    ghost = rival && new Ghost(sim, seed, (game) => steerBy(rival, game));
     find("gap").hidden = ghost === null;
-    find("gap").textContent = "Race the AI";
+    find("gap").textContent = rival && `Race the ${NAMES[rival]}`;
     for (const source of sources) source.release();
     find("last").textContent = "–";
     camera.reset(now, screen);
@@ -140,14 +144,18 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   }
   const newTrack = () => chooseTrack(1 + Math.floor(Math.random() * PLAYER_TRACKS));
 
+  function steerBy(driver: Opponent, game: Game) {
+    if (driver === "bot") game.controlByRule();
+    else game.controlByDriver(ai!);
+  }
+
   function tick() {
     const { stick, pedal } = controls();
     if ((phase === "ready" || phase === "paused") && pedal > 0) setPhase("driving");
     if (phase !== "driving") return;
 
-    if (pilot === "bot") game.controlByRule();
-    else if (pilot === "ai") game.controlByDriver(ai!);
-    else game.control(stick, pedal);
+    if (pilot === "player") game.control(stick, pedal);
+    else steerBy(pilot, game);
     game.tick();
     before = now;
     now = readCars(game)[0]!;
@@ -168,12 +176,13 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
 
   function showGap({ gap, now }: Ghost) {
     const seconds = (Math.abs(gap) / sim.ticksPerSecond).toFixed(1);
-    find("gap").textContent = now.crashed ? "AI is out" : `${seconds} s ${gap < 0 ? "behind" : "ahead"}`;
+    find("gap").textContent = now.crashed ? `The ${NAMES[opponent!]} is out` : `${seconds} s ${gap < 0 ? "behind" : "ahead"}`;
   }
 
-  /** The race is over one lap. Whoever needs fewer ticks wins; the learned driver's lap is known. */
+  /** The race is over one lap. Whoever needs fewer ticks wins; the opponent's lap is known. */
   function showResult(ticks: number) {
-    const lead = aiLap === null ? null : aiLap - ticks;
+    const lap = opponent === "bot" ? botLap : aiLap;
+    const lead = lap === null ? null : lap - ticks;
     const seconds = (Math.abs(lead ?? 0) / sim.ticksPerSecond).toFixed(2);
     find("gap").textContent =
       lead === null ? "You won" : lead === 0 ? "A tie" : `${lead > 0 ? "Won" : "Lost"} by ${seconds} s`;
@@ -242,8 +251,8 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("seen-grip").textContent = grip!.toFixed(2);
   }
 
-  const toggleRace = () => {
-    racing = !racing;
+  const changeOpponent = () => {
+    opponent = opponent === null ? "bot" : opponent === "bot" && ai ? "ai" : null;
     restart();
   };
   const toggleRays = () => {
@@ -264,7 +273,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   find("restart").addEventListener("click", () => restart());
   find("resume").addEventListener("click", () => setPhase("driving"));
   find("watch").addEventListener("click", () => restart("ai"));
-  find("race").addEventListener("click", toggleRace);
+  find("race").addEventListener("click", changeOpponent);
   find("learn").addEventListener("click", () => (location.hash = seed === null ? "learn" : `learn=${seed}`));
   find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
@@ -279,7 +288,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     }
     if (event.code === "KeyB") restart(pilot === "bot" ? "player" : "bot");
     if (event.code === "KeyI" && ai) restart(pilot === "ai" ? "player" : "ai");
-    if (event.code === "KeyG" && ai) toggleRace();
+    if (event.code === "KeyG") changeOpponent();
     if (event.code === "KeyC") toggleCamera();
     if (event.code === "KeyV") toggleRays();
     if (event.code === "KeyN") newTrack();
@@ -305,7 +314,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
 
   // For the browser tests: the state of the game that is on screen.
   return {
-    newGhost: (track: Seed, driver: Driver) => new Ghost(sim, track, driver),
+    newGhost: (track: Seed, driver: Driver) => new Ghost(sim, track, (game) => game.controlByDriver(driver)),
     snapshot: () => ({
       phase,
       pilot,

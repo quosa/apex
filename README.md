@@ -16,7 +16,7 @@ One Rust simulation is compiled twice: to native code for training in PyTorch, a
 | Gas and brake | Pedals on the right | ↑ ↓ or W S |
 | Restart, change camera | Buttons | R, C |
 | Show the car's rays | Rays button | V |
-| Race the learned driver, as a ghost | Race AI button | G |
+| Race the bot or the learned driver, as a ghost | Ghost button | G |
 | Watch the learned driver | Watch AI button | I |
 | Watch the rule-based bot | | B |
 | New random track | Button before the start or after a crash | N |

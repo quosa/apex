@@ -162,7 +162,7 @@ for (const text of ["normal", "wide"]) {
     await page.getByRole("button", { name: "Rays" }).click();
     // The fullest screen: a generated track, with a race against the learned driver.
     await page.evaluate(() => (location.hash = "track=7"));
-    await page.getByRole("button", { name: "Race AI" }).click();
+    await page.getByRole("button", { name: "Ghost: off" }).click();
     await expect(page.locator("[data-gap]")).toBeVisible();
 
     const parts = ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"];
@@ -206,7 +206,7 @@ test("touch: a full lap can be driven, timed, saved as the best and compared wit
   test.setTimeout(120_000);
   // The page clock runs faster than real time. Every tick happens, with one frame per decision.
   await page.setViewportSize({ width: 480, height: 270 });
-  await page.getByRole("button", { name: "Race AI" }).click();
+  await page.getByRole("button", { name: "Ghost: off" }).click();
   await finger(page, "pedals", "pointerdown", 400, 200, 1);
   await finger(page, "stick", "pointerdown", 100, 200, 2);
 
@@ -242,7 +242,7 @@ test("touch: a full lap can be driven, timed, saved as the best and compared wit
   expect(last, (await snapshot(page)).phase).toMatch(/^[01]:\d\d\.\d\d$/);
   await expect(page.locator("[data-best]")).toHaveText(last!);
   const seconds = (text: string) => Number(text.split(":")[0]) * 60 + Number(text.split(":")[1]);
-  const behind = seconds(last!) - seconds((await page.locator("[data-ai]").textContent())!);
+  const behind = seconds(last!) - seconds((await page.locator("[data-bot]").textContent())!);
   const result = /^Lost by (\d+\.\d\d) s$/.exec((await page.locator("[data-gap]").textContent())!);
   // Three rounded numbers.
   expect(Math.abs(Number(result?.[1]) - behind)).toBeLessThan(0.02);
@@ -322,33 +322,37 @@ test("the learned driver laps the test tracks in the times of the evaluation scr
   expect(laps).toEqual(driverLaps.ticks);
 });
 
-test("race: the ghost starts with the player, pulls away and laps in its announced time", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 480, height: 270 });
-  const gap = page.locator("[data-gap]");
-  await expect(gap).toBeHidden();
-  await page.getByRole("button", { name: "Race AI" }).click();
-  await expect(gap).toHaveText("Race the AI");
-  // It waits on the line for as long as the player does.
-  await page.clock.fastForward(90);
-  const { ghost, car } = await snapshot(page);
-  expect(ghost!.car).toEqual(car);
+for (const [rival, presses] of [["bot", 1], ["AI", 2]] as const) {
+  test(`race: the ${rival} starts with the player and pulls away`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 480, height: 270 });
+    const gap = page.locator("[data-gap]");
+    await expect(gap).toBeHidden();
+    await expect(page.locator("[data-ai]")).not.toHaveText("–");
+    for (let press = 0; press < presses; press++) await page.getByRole("button", { name: /^Ghost/ }).click();
+    await expect(page.getByRole("button", { name: `Ghost: ${rival}` })).toBeVisible();
+    await expect(gap).toHaveText(`Race the ${rival}`);
+    // It waits on the line for as long as the player does.
+    await page.clock.fastForward(90);
+    const { ghost, car } = await snapshot(page);
+    expect(ghost!.car).toEqual(car);
 
-  await page.keyboard.down("ArrowUp");
-  await driveUntil(page, (now) => now.ticks > 12);
-  await page.keyboard.up("ArrowUp");
-  await driveUntil(page, (now) => now.ghost!.gap < -60);
-  await expect(gap).toHaveText(/^\d+\.\d s behind$/);
-  expect((await snapshot(page)).ghost!.car.crashed).toBe(false);
+    await page.keyboard.down("ArrowUp");
+    await driveUntil(page, (now) => now.ticks > 12);
+    await page.keyboard.up("ArrowUp");
+    await driveUntil(page, (now) => now.ghost!.gap < -60);
+    await expect(gap).toHaveText(/^\d+\.\d s behind$/);
+    expect((await snapshot(page)).ghost!.car.crashed).toBe(false);
 
-  await page.getByRole("button", { name: "Restart" }).click();
-  const again = await snapshot(page);
-  expect(again.ghost!.gap).toBe(0);
-  expect(again.ghost!.car).toEqual(again.car);
-  await page.getByRole("button", { name: "Drive alone" }).click();
-  await expect(gap).toBeHidden();
-  expect((await snapshot(page)).ghost).toBeNull();
-});
+    await page.getByRole("button", { name: "Restart" }).click();
+    const again = await snapshot(page);
+    expect(again.ghost!.gap).toBe(0);
+    expect(again.ghost!.car).toEqual(again.car);
+    for (let press = presses; press < 3; press++) await page.getByRole("button", { name: /^Ghost/ }).click();
+    await expect(gap).toBeHidden();
+    expect((await snapshot(page)).ghost).toBeNull();
+  });
+}
 
 test("race: the gap is the time between the two cars, ahead and behind", async ({ page }) => {
   // The learned driver against itself, one started later: the gap is the delay, either way round.
