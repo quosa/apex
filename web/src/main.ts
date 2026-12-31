@@ -1,4 +1,5 @@
 import { driveScreen } from "./screens/drive";
+import { learnScreen } from "./screens/learn";
 import { loadSim } from "./sim";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -10,7 +11,11 @@ for (const name of ["gesturestart", "dblclick"]) {
 
 try {
   const sim = await loadSim();
-  const screen = driveScreen(app, sim);
+  const learning = () => location.hash === "#learn";
+  // A screen lives as long as the page, so going to the other one loads the page again.
+  const wasLearning = learning();
+  addEventListener("hashchange", () => learning() !== wasLearning && location.reload());
+  const screen = wasLearning ? await learnScreen(app, sim) : driveScreen(app, sim);
   Object.assign(window, { apex: { sim, ...screen } });
 } catch (error) {
   app.textContent = `The game could not start: ${error}`;

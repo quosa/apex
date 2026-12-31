@@ -1,7 +1,7 @@
 // The only file that touches the wasm module.
-import init, { fingerprint, Game, rayAngles, ruleLap, simVersion, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
+import init, { fingerprint, Game, rayAngles, ruleLap, simVersion, Swarm, ticksPerSecond } from "../pkg/apex_sim_wasm.js";
 
-export type { Game };
+export type { Game, Swarm };
 /** The number of a generated track, or null for the hand-drawn circuit. */
 export type Seed = number | null;
 export type Point = readonly [x: number, y: number];
@@ -41,6 +41,8 @@ export async function loadSim() {
     fingerprint,
     ruleLap: (seed: Seed) => ruleLap(seed) ?? null,
     newGame: (seed: Seed) => new Game(seed),
+    newSwarm: (policy: ArrayLike<number>, cars: number, seed: number) =>
+      new Swarm(Float32Array.from(policy), cars, seed),
     replay: (seed: Seed, actions: ArrayLike<number>, ticks: number) =>
       Game.replay(seed, Float32Array.from(actions), ticks),
   };
@@ -48,7 +50,7 @@ export async function loadSim() {
 
 export type Sim = Awaited<ReturnType<typeof loadSim>>;
 
-export function readCars(game: Game): CarView[] {
+export function readCars(game: Game | Swarm): CarView[] {
   const data = game.cars();
   const cars: CarView[] = [];
   for (let i = 0; i < data.length; i += FIELDS) {

@@ -29,6 +29,8 @@ jobs:
           path: target/tools
           key: tools-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'versions/*/Cargo.lock') }}
       - run: just setup
+      # The version for processors only; the usual one brings gigabytes for graphics cards.
+      - run: uv pip install --python crates/sim-py/.venv --torch-backend cpu "torch==2.16.0"
       - run: cd web && npx playwright install --with-deps chromium webkit
       - run: just test
         env:

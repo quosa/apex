@@ -1,4 +1,4 @@
-import type { CarView } from "../sim";
+import type { CarView, TrackView } from "../sim";
 
 export type CameraMode = "follow" | "north";
 
@@ -64,6 +64,25 @@ export class Camera {
     const byHeight = (screen.height * this.carHeight(screen)) / ahead;
     return Math.min(byHeight, screen.width / LEAST_WIDTH);
   }
+}
+
+/** Fits the track into part of the screen, north up. Returns CSS pixels per metre. */
+export function showAll(
+  ctx: CanvasRenderingContext2D,
+  track: TrackView,
+  part: { x: number; y: number; width: number; height: number },
+  screen: Screen,
+) {
+  const range = (values: number[]) => [Math.min(...values), Math.max(...values)] as const;
+  const edges = [...track.left, ...track.right];
+  const [x0, x1] = range(edges.map((p) => p[0]));
+  const [y0, y1] = range(edges.map((p) => p[1]));
+  const scale = Math.min(part.width / (x1 - x0 + 6), part.height / (y1 - y0 + 6));
+  const { pixelRatio } = screen;
+  ctx.setTransform(scale * pixelRatio, 0, 0, -scale * pixelRatio,
+    (part.x + part.width / 2) * pixelRatio, (part.y + part.height / 2) * pixelRatio);
+  ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  return scale;
 }
 
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;

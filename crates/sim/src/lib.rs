@@ -11,18 +11,22 @@ extern crate alloc;
 
 mod assist;
 mod car;
+mod crowd;
 mod drivers;
 mod hash;
 mod observe;
+mod policy;
 mod rng;
 mod track;
 mod world;
 
 pub use assist::steer_for_stick;
 pub use car::{Action, CarSpec, CarState};
+pub use crowd::Crowd;
 pub use drivers::rule_based;
 pub use hash::{Hasher, fingerprint};
 pub use observe::{OBSERVATION_SIZE, RAY_ANGLES, RAY_COUNT, RAY_RANGE, SPEED_SCALE, observe, rays};
+pub use policy::{POLICY_SIZE, Policy};
 pub use rng::Rng;
 pub use track::{HALF_WIDTH, Projection, TRACK_POINTS, Track};
 pub use world::{Car, Status, World, drive_lap, replay};

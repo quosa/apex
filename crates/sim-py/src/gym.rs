@@ -2,8 +2,8 @@
 use std::sync::Arc;
 
 use apex_sim::{
-    Action, CarSpec, OBSERVATION_SIZE, Rng, Status, TICKS_PER_DECISION, TRACK_POINTS, Track, World,
-    rule_based,
+    Action, CarSpec, OBSERVATION_SIZE, Policy, Rng, Status, TICKS_PER_DECISION, TRACK_POINTS,
+    Track, World, rule_based,
 };
 use numpy::ndarray::Array2;
 use numpy::{
@@ -33,7 +33,8 @@ struct Outcome {
     timed_out: bool,
 }
 
-/// A batch of cars, each alone on its track. All arrays have one row per car.
+/// A batch of cars, each alone on its track. All arrays have one row per car. A track is
+/// its seed, or `None` for the hand-drawn circuit.
 ///
 /// `Gym(seeds, cars, seed)` is for training: every reset picks a random track from
 /// `seeds`, a random place on it and a random speed. The same arguments and actions
@@ -77,13 +78,23 @@ type StepArrays<'py> = (
 impl Gym {
     #[new]
     #[pyo3(signature = (seeds, cars, seed, limit = 900))]
-    fn new(py: Python<'_>, seeds: Vec<u32>, cars: usize, seed: u64, limit: u32) -> PyResult<Self> {
+    fn new(
+        py: Python<'_>,
+        seeds: Vec<Option<u32>>,
+        cars: usize,
+        seed: u64,
+        limit: u32,
+    ) -> PyResult<Self> {
         if seeds.is_empty() || cars == 0 {
             return Err(PyValueError::new_err(
                 "needs at least one track and one car",
             ));
         }
-        if let Some(test) = seeds.iter().find(|seed| TEST_SEEDS.contains(seed)) {
+        if let Some(test) = seeds
+            .iter()
+            .flatten()
+            .find(|seed| TEST_SEEDS.contains(seed))
+        {
             let text = format!("track {test} is a test track; never train on it");
             return Err(PyValueError::new_err(text));
         }
@@ -112,7 +123,7 @@ impl Gym {
 
     /// One car per track, standing on the start line. It cannot be reset.
     #[staticmethod]
-    fn lineup(py: Python<'_>, seeds: Vec<u32>) -> Self {
+    fn lineup(py: Python<'_>, seeds: Vec<Option<u32>>) -> Self {
         py.detach(|| {
             let tracks = generate(&seeds);
             let slots = tracks
@@ -242,8 +253,8 @@ impl Gym {
     }
 }
 
-fn generate(seeds: &[u32]) -> Vec<Arc<Track>> {
-    let track = |&seed: &u32| Arc::new(Track::generate(seed));
+fn generate(seeds: &[Option<u32>]) -> Vec<Arc<Track>> {
+    let track = |seed: &Option<u32>| Arc::new(seed.map_or_else(Track::circuit, Track::generate));
     seeds.par_iter().map(track).collect()
 }
 
@@ -266,4 +277,26 @@ pub fn rule_based_batch<'py>(
         action[1] = chosen.pedal();
     }
     Ok(actions.into_pyarray(py))
+}
+
+/// What a policy answers in Rust, for comparison with PyTorch.
+#[pyfunction]
+pub fn policy_mean<'py>(
+    py: Python<'py>,
+    numbers: Vec<f32>,
+    seen: PyReadonlyArray2<'py, f32>,
+) -> PyResult<Bound<'py, PyArray2<f32>>> {
+    let policy = Policy::new(numbers).ok_or_else(|| PyValueError::new_err("not a valid policy"))?;
+    if seen.shape()[1] != OBSERVATION_SIZE {
+        let text = format!("observations must have {OBSERVATION_SIZE} columns");
+        return Err(PyValueError::new_err(text));
+    }
+    let seen = seen.as_array();
+    let mut answers = Array2::zeros((seen.nrows(), 2));
+    for (row, mut answer) in seen.rows().into_iter().zip(answers.rows_mut()) {
+        let [steer, pedal] = policy.mean(&std::array::from_fn(|i| row[i]));
+        answer[0] = steer;
+        answer[1] = pedal;
+    }
+    Ok(answers.into_pyarray(py))
 }

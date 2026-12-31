@@ -25,3 +25,7 @@ export function startLoop(
   };
   requestAnimationFrame(frame);
 }
+
+/** Seconds as minutes and seconds: 0:43.33. */
+export const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
