@@ -105,33 +105,39 @@ test("the page pauses when it loses focus", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
 });
 
-test("controls and readouts fit on the screen in both orientations", async ({ page }) => {
-  await finger(page, "stick", "pointerdown", 100, 300, 9);
-  await finger(page, "stick", "pointerup", 100, 300, 9);
-  await page.getByRole("button", { name: "Rays" }).click();
-  for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
-    await page.setViewportSize({ width, height });
-    for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
-      const box = (await page.locator(`[data-${name}]`).boundingBox())!;
-      const where = `${name} at ${width}x${height}`;
-      expect(box.x, where).toBeGreaterThanOrEqual(0);
-      expect(box.y, where).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, where).toBeLessThanOrEqual(width);
-      expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+// Fonts differ between devices, so the layout needs room for wider text.
+for (const text of ["normal", "wide"]) {
+  test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
+    if (text === "wide") {
+      await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" });
     }
-    // The first thing a player reads must not cover a button or the map.
-    const message = (await page.locator("[data-message]").boundingBox())!;
-    for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
-      const box = (await page.locator(`[data-${name}]`).boundingBox())!;
-      const apart =
-        box.x >= message.x + message.width ||
-        box.x + box.width <= message.x ||
-        box.y >= message.y + message.height ||
-        box.y + box.height <= message.y;
-      expect(apart, `message covers ${name} at ${width}x${height}`).toBe(true);
+    await finger(page, "stick", "pointerdown", 100, 300, 9);
+    await finger(page, "stick", "pointerup", 100, 300, 9);
+    await page.getByRole("button", { name: "Rays" }).click();
+    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [320, 568], [1180, 820]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
+        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const where = `${name} at ${width}x${height}`;
+        expect(box.x, where).toBeGreaterThanOrEqual(0);
+        expect(box.y, where).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
+        expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+      }
+      // The first thing a player reads must not cover a button or the map.
+      const message = (await page.locator("[data-message]").boundingBox())!;
+      for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
+        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const apart =
+          box.x >= message.x + message.width ||
+          box.x + box.width <= message.x ||
+          box.y >= message.y + message.height ||
+          box.y + box.height <= message.y;
+        expect(apart, `message covers ${name} at ${width}x${height}`).toBe(true);
+      }
     }
-  }
-});
+  });
+}
 
 test("touch: a full lap can be driven, timed and saved as the best", async ({ page }) => {
   test.setTimeout(120_000);

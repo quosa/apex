@@ -307,6 +307,17 @@ button[aria-pressed="true"] {
     width: 5.5rem;
   }
 
+  /* Hangs below the times without widening their column. */
+  .left {
+    position: relative;
+  }
+
+  .senses {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    width: max-content;
+  }
+
   /* Clear of the buttons and the map above it. */
   .message {
     top: 55%;
@@ -327,6 +338,16 @@ button[aria-pressed="true"] {
   .message {
     top: auto;
     bottom: calc(var(--bottom) + 8.5rem);
+    transform: translateX(-50%);
+    padding: 0.75rem 1rem;
+  }
+}
+
+/* Phones held sideways: below the buttons, and between the readouts and the map. */
+@media (min-width: 30.01rem) and (max-height: 30rem) {
+  .message {
+    top: calc(var(--top) + 3.25rem);
+    max-width: max(15rem, min(22rem, 100vw - 24rem));
     transform: translateX(-50%);
     padding: 0.75rem 1rem;
   }
