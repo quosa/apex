@@ -2,12 +2,23 @@
 use ::apex_sim::{CarSpec, Track, World, drive_lap, rule_based};
 use pyo3::prelude::*;
 
+mod gym;
+
 #[pymodule(name = "apex_sim")]
 mod module {
     use super::*;
 
     #[pymodule_export]
+    use super::gym::{Gym, rule_based_batch};
+
+    #[pymodule_export]
     const SIM_VERSION: u32 = ::apex_sim::SIM_VERSION;
+    #[pymodule_export]
+    const TICKS_PER_SECOND: u32 = ::apex_sim::TICKS_PER_SECOND;
+    #[pymodule_export]
+    const TICKS_PER_DECISION: u32 = ::apex_sim::TICKS_PER_DECISION;
+    #[pymodule_export]
+    const LAP_LIMIT: u32 = ::apex_sim::LAP_LIMIT;
 
     #[pyfunction]
     fn fingerprint(seed: u32, rounds: u32) -> String {

@@ -2,9 +2,15 @@ import type { CarView } from "../sim";
 
 export type CameraMode = "follow" | "north";
 
-/** Metres visible ahead of the car at standstill and at 50 m/s. */
-const AHEAD_SLOW = 50;
-const AHEAD_FAST = 105;
+/**
+ * Metres visible ahead of the car, at standstill and at 50 m/s. A phone held sideways
+ * is so low that the road would become a thin line, so there we show less of it, larger.
+ */
+const AHEAD_TALL = [50, 105] as const;
+const AHEAD_LOW = [28, 62] as const;
+/** Screen heights, in CSS pixels, where these apply. In between they are mixed. */
+const TALL = 600;
+const LOW = 300;
 /** Never show less than this across the short side of the screen. */
 const LEAST_WIDTH = 42;
 
@@ -17,7 +23,8 @@ export interface Screen {
 export class Camera {
   mode: CameraMode = "follow";
   private heading = 0;
-  private scale = 0;
+  /** CSS pixels per metre. */
+  scale = 0;
 
   /** Moves straight to the car, without easing. */
   reset(car: CarView, screen: Screen) {
@@ -45,16 +52,24 @@ export class Camera {
 
   /** How far down the screen the car sits. In portrait it stays clear of the thumbs. */
   private carHeight({ width, height }: Screen) {
-    return height > width ? 0.64 : 0.76;
+    if (height > width) return 0.64;
+    return 0.86 - 0.1 * tallness(height);
   }
 
   private scaleFor(car: CarView, screen: Screen) {
-    const ahead = AHEAD_SLOW + (AHEAD_FAST - AHEAD_SLOW) * Math.min(car.speed / 50, 1);
+    const tall = tallness(screen.height);
+    const [slow, fast] = [0, 1].map((i) => mix(AHEAD_LOW[i]!, AHEAD_TALL[i]!, tall));
+    const ahead = mix(slow!, fast!, Math.min(car.speed / 50, 1));
     if (this.mode === "north") return Math.min(screen.width, screen.height) / (2 * ahead);
     const byHeight = (screen.height * this.carHeight(screen)) / ahead;
     return Math.min(byHeight, screen.width / LEAST_WIDTH);
   }
 }
+
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+
+/** 0 for a low screen, 1 for a tall one. */
+const tallness = (height: number) => Math.min(Math.max((height - LOW) / (TALL - LOW), 0), 1);
 
 /** The same angle within half a turn of zero. */
 export function wrap(angle: number) {

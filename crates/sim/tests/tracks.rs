@@ -1,6 +1,6 @@
 use apex_sim::{
-    CarSpec, CarState, HALF_WIDTH, OBSERVATION_SIZE, RAY_ANGLES, RAY_RANGE, SIM_VERSION, Status,
-    Track, World, drive_lap, observe, rays, replay, rule_based,
+    CarSpec, CarState, HALF_WIDTH, OBSERVATION_SIZE, RAY_ANGLES, RAY_RANGE, Rng, SIM_VERSION,
+    Status, Track, World, drive_lap, observe, rays, replay, rule_based,
 };
 use serde::Deserialize;
 
@@ -166,6 +166,54 @@ fn a_lap_of_progress_equals_the_track_length() {
             );
         }
     }
+}
+
+#[test]
+fn the_grid_returns_exactly_the_distances_of_a_full_search() {
+    let mut rng = Rng::new(4);
+    let mut hits = 0;
+    for seed in 0..100 {
+        let track = Track::generate(seed);
+        for _ in 0..500 {
+            // Anywhere near the track, on it or not, and now and then along an axis.
+            let near = track.centre[(rng.next_u64() % 256) as usize];
+            let from = near.map(|value| value + rng.uniform(-30.0, 30.0));
+            let angle = match rng.next_u64() % 10 {
+                0 => (rng.next_u64() % 4) as f64 * core::f64::consts::FRAC_PI_2,
+                _ => rng.uniform(-4.0, 4.0),
+            };
+            let direction = [angle.cos(), angle.sin()];
+            let expected = track.cast_all(from, direction, RAY_RANGE);
+            assert_eq!(
+                track.cast(from, direction, RAY_RANGE),
+                expected,
+                "{seed} {from:?} {angle}"
+            );
+            hits += usize::from(expected < RAY_RANGE);
+        }
+        for direction in [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]] {
+            let from = track.centre[(rng.next_u64() % 256) as usize];
+            let expected = track.cast_all(from, direction, RAY_RANGE);
+            assert_eq!(track.cast(from, direction, RAY_RANGE), expected);
+        }
+    }
+    assert!(hits > 25_000, "only {hits} rays hit anything");
+}
+
+#[test]
+fn a_rolling_start_counts_its_lap_from_there() {
+    let mut world = World::rolling(Track::circuit(), CarSpec::default(), 100, 12.0);
+    assert_eq!(world.cars()[0].state.speed, 12.0);
+    while world.cars()[0].laps.is_empty() {
+        if world.decides_next() {
+            let action = rule_based(&world.observe(0));
+            world.set_action(0, action);
+        }
+        world.tick();
+        assert_eq!(world.cars()[0].status, Status::Driving);
+    }
+    let (state, [x, y]) = (world.cars()[0].state, world.track().centre[100]);
+    assert!((state.x - x).hypot(state.y - y) < 8.0);
 }
 
 #[derive(Deserialize)]

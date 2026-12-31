@@ -9,6 +9,7 @@ interface Snapshot {
   hash: string;
   actions: number[];
   car: CarView;
+  pixelsPerMetre: number;
 }
 declare const apex: { sim: Sim; snapshot(): Snapshot };
 
@@ -108,36 +109,86 @@ test("the page pauses when it loses focus", async ({ page }) => {
   expect((await snapshot(page)).phase).toBe("driving");
 });
 
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Measures all the named parts at once, leaving out the hidden ones. One question per
+ * part takes too long on CI, where WebKit answers only after drawing a frame.
+ */
+async function measure(page: Page, width: number, names: string[]) {
+  await page.waitForFunction((width) => innerWidth === width, width);
+  return page.evaluate((names) => {
+    const boxes: Record<string, Box> = {};
+    for (const name of names) {
+      const { left, top, right, bottom } = document
+        .querySelector(`[data-${name}]`)!
+        .getBoundingClientRect();
+      if (right > left) boxes[name] = { left, top, right, bottom };
+    }
+    return boxes;
+  }, names);
+}
+
+const SCREENS = [
+  [1180, 820],
+  [844, 390],
+  [390, 844],
+  // A recent iPhone held sideways in Safari with its tab bar.
+  [870, 287],
+  // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
+  [667, 375],
+  [667, 331],
+  [375, 667],
+  [375, 553],
+] as const;
+
 // Fonts differ between devices, so the layout needs room for wider text.
 for (const text of ["normal", "wide"]) {
   test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
     if (text === "wide") {
-      await page.addStyleTag({ content: "* { letter-spacing: 0.06em !important; }" });
+      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" });
     }
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
-    // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
-    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [375, 667], [375, 553], [1180, 820]] as const) {
+
+    const parts = ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"];
+    for (const [width, height] of SCREENS) {
       await page.setViewportSize({ width, height });
-      for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
-        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
-        const where = `${name} at ${width}x${height}`;
-        expect(box.x, where).toBeGreaterThanOrEqual(0);
-        expect(box.y, where).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
-        expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+      const { message, ...boxes } = await measure(page, width, [...parts, "message"]);
+      const screen = `at ${width}x${height}`;
+
+      // On a low screen the readings give way to the message.
+      const expected = height < 320 ? parts.filter((name) => name !== "senses") : parts;
+      expect(Object.keys(boxes), screen).toEqual(expected);
+      for (const [name, box] of Object.entries(boxes)) {
+        expect(box.left, `${name} ${screen}`).toBeGreaterThanOrEqual(0);
+        expect(box.top, `${name} ${screen}`).toBeGreaterThanOrEqual(0);
+        expect(box.right, `${name} ${screen}`).toBeLessThanOrEqual(width);
+        expect(box.bottom, `${name} ${screen}`).toBeLessThanOrEqual(height);
       }
+
+      const { map, gas, senses, base } = boxes;
+      expect(map!.bottom, `map covers gas ${screen}`).toBeLessThanOrEqual(gas!.top);
+      if (senses) {
+        expect(senses.bottom, `senses cover the stick ${screen}`).toBeLessThanOrEqual(base!.top);
+      }
+
       // The first thing a player reads must not cover a button or the map.
-      const message = (await page.locator("[data-message]").boundingBox())!;
       for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
-        const box = (await page.locator(`[data-${name}]`).boundingBox())!;
+        const box = boxes[name];
+        if (!box) continue;
         const apart =
-          box.x >= message.x + message.width ||
-          box.x + box.width <= message.x ||
-          box.y >= message.y + message.height ||
-          box.y + box.height <= message.y;
-        expect(apart, `message covers ${name} at ${width}x${height}`).toBe(true);
+          box.left >= message!.right ||
+          box.right <= message!.left ||
+          box.top >= message!.bottom ||
+          box.bottom <= message!.top;
+        expect(apart, `message covers ${name} ${screen}`).toBe(true);
       }
     }
   });
@@ -239,4 +290,13 @@ test("the bot can be watched, laps in its announced time, and hands the car back
   await page.getByRole("button", { name: "Drive yourself" }).click();
   await expect(page.getByRole("heading", { name: "The circuit" })).toBeVisible();
   expect((await snapshot(page)).botDrives).toBe(false);
+});
+
+test("the road stays wide enough to read on a phone held sideways in Safari", async ({ page }) => {
+  await page.setViewportSize({ width: 870, height: 287 });
+  await page.keyboard.down("ArrowUp");
+  await driveUntil(page, (now) => now.car.speed > 24);
+  const { pixelsPerMetre } = await snapshot(page);
+  // The road is 12 m wide.
+  expect(12 * pixelsPerMetre).toBeGreaterThan(60);
 });

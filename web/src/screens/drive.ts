@@ -79,6 +79,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("new-track").hidden = phase === "paused";
     find("circuit").hidden = phase === "paused" || seed === null;
     find("watch").hidden = phase === "paused";
+    app.dataset.phase = phase;
     find("watching").hidden = !botDrives || phase !== "driving";
   }
 
@@ -253,6 +254,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
       hash: game.hash(),
       actions: Array.from(game.recording()),
       car: now,
+      pixelsPerMetre: camera.scale,
     }),
   };
 }
