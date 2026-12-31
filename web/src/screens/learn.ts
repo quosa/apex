@@ -84,7 +84,7 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
     waited = 0;
     camera.reset(now[0]!, screen);
     find("stage").textContent = `Stage ${index + 1} of ${stages.length}`;
-    find("practice").textContent = index === 0 ? "No practice yet" : practice(stage.hours);
+    find("practice").textContent = practice(stage.hours);
     bars.forEach((bar, i) => bar.setAttribute("aria-pressed", String(i === index)));
     showFacts();
   }
@@ -211,6 +211,6 @@ export async function learnScreen(app: HTMLElement, sim: Sim) {
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 function practice(hours: number) {
-  if (hours < 1.95) return `After ${Math.round(hours * 60)} minutes of driving`;
-  return `After ${Math.round(hours)} hours of driving`;
+  if (hours === 0) return "none";
+  return hours < 1.95 ? `${Math.round(hours * 60)} min` : `${Math.round(hours)} hours`;
 }

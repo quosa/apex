@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { CarView, Sim } from "../src/sim";
+import { WIDE_TEXT } from "./wide";
 
 interface Snapshot {
   phase: string;
@@ -151,7 +152,7 @@ const SCREENS = [
 for (const text of ["normal", "wide"]) {
   test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
     if (text === "wide") {
-      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" });
+      await page.addStyleTag({ content: WIDE_TEXT });
     }
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);

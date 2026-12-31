@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import learned from "../../fixtures/learned.json" with { type: "json" };
 import type { CarView, Sim } from "../src/sim";
+import { WIDE_TEXT } from "./wide";
 
 interface Snapshot {
   stage: number;
@@ -50,12 +51,12 @@ test("the drivers of all three training runs lap as in the native build", async 
 
 test("the stages play one after the other, and a tap chooses one", async ({ page }) => {
   await expect(page.getByText("Stage 1 of 9")).toBeVisible();
-  await expect(page.getByText("No practice yet")).toBeVisible();
+  await expect(page.locator("[data-practice]")).toHaveText("none");
   for (let i = 0; i < 100 && (await snapshot(page)).stage === 0; i++) await page.clock.runFor(200);
   await expect(page.getByText("Stage 2 of 9")).toBeVisible();
 
   await page.getByRole("button", { name: /^Stage 9/ }).click();
-  await expect(page.getByText("After 55 hours of driving")).toBeVisible();
+  await expect(page.locator("[data-practice]")).toHaveText("55 hours");
   for (let i = 0; i < 50 && (await snapshot(page)).ticks < 120; i++) await page.clock.runFor(100);
   const { cars, reached } = await snapshot(page);
   expect(cars).toHaveLength(64);
@@ -75,7 +76,7 @@ test("the training screen and the game lead to each other", async ({ page }) => 
 for (const text of ["normal", "wide"]) {
   test(`nothing covers the track on the training screen, ${text} text`, async ({ page }) => {
     if (text === "wide") {
-      await page.addStyleTag({ content: "* { letter-spacing: 0.12em !important; }" });
+      await page.addStyleTag({ content: WIDE_TEXT });
     }
     // The longest text on the screen.
     await page.getByRole("button", { name: /^Stage 4/ }).click();

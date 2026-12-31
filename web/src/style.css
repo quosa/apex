@@ -372,9 +372,18 @@ button[aria-pressed="true"] {
     padding: 0.75rem;
   }
 
-  /* So that three of them fit in one row. */
+  /* So that three buttons fit in one row, and the message stays below the map. */
+  .message p,
   .message button {
     font-size: 0.875rem;
+  }
+
+  .message button {
+    padding: 0 0.5rem;
+  }
+
+  .message .choices {
+    gap: 0.25rem;
   }
 }
 
@@ -526,6 +535,7 @@ button[aria-pressed="true"] {
   border-radius: 0.4rem;
   background: none;
   font-size: 0.6875rem;
+  font-weight: 400;
 }
 
 .bars .fill {
@@ -547,7 +557,7 @@ button[aria-pressed="true"] {
 /* Phones held sideways: the track in the middle, with all the height. */
 @media (min-width: 30.01rem) and (max-height: 30rem) {
   .learn {
-    grid-template: "facts view buttons" auto "facts view stages" 1fr / auto 1fr 18rem;
+    grid-template: "facts view buttons" auto "facts view stages" 1fr / auto 1fr 19rem;
   }
 
   .learn .buttons {
@@ -562,7 +572,7 @@ button[aria-pressed="true"] {
 /* An iPhone 6 held sideways is too narrow for three columns. */
 @media (min-width: 30.01rem) and (max-width: 50rem) and (max-height: 30rem) {
   .learn {
-    grid-template: "view buttons" auto "view facts" auto "view stages" 1fr / 1fr 18rem;
+    grid-template: "view buttons" auto "view facts" auto "view stages" 1fr / 1fr 19rem;
   }
 
   .facts {
