@@ -19,7 +19,7 @@ Whoever drives a car produces the same thing: an `Action { steer, pedal }`, both
 - **`World` always holds a list of cars**, even when there is one. Milestone 8 adds contact between them and milestone 9 adds a grid.
 - **`CarSpec` belongs to each car.** Power and grip are data, so the ±20% variation in milestone 9 needs no new physics.
 - **A generated track is just its seed**, a 32-bit number. The page offers 1 to 9999, and the test tracks are 1000000 to 1000099. Corners are measured between neighbouring road segments; the prototype measured smoothed tangents, which let corners down to 6 m radius past its 10 m limit.
-- **A replay is the track plus the actions.** Ghosts, regression tests and the native/wasm check all use it. The network itself runs in the browser since milestone 5, earlier than `PLAN.md` says, so that the training screen can show real cars.
+- **A replay is the track plus the actions.** Ghosts, regression tests and the native/wasm check all use it. The network itself runs in the browser since milestone 5, so that the training screen can show real cars.
 
 Positive steering is a left turn (counter-clockwise, y up), as in the prototype. The web page converts from "right is positive" in one place, `crates/sim/src/assist.rs`.
 
