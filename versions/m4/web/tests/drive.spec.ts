@@ -109,6 +109,44 @@ test("the page pauses when it loses focus", async ({ page }) => {
   expect((await snapshot(page)).phase).toBe("driving");
 });
 
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Measures all the named parts at once, leaving out the hidden ones. One question per
+ * part takes too long on CI, where WebKit answers only after drawing a frame.
+ */
+async function measure(page: Page, width: number, names: string[]) {
+  await page.waitForFunction((width) => innerWidth === width, width);
+  return page.evaluate((names) => {
+    const boxes: Record<string, Box> = {};
+    for (const name of names) {
+      const { left, top, right, bottom } = document
+        .querySelector(`[data-${name}]`)!
+        .getBoundingClientRect();
+      if (right > left) boxes[name] = { left, top, right, bottom };
+    }
+    return boxes;
+  }, names);
+}
+
+const SCREENS = [
+  [1180, 820],
+  [844, 390],
+  [390, 844],
+  // A recent iPhone held sideways in Safari with its tab bar.
+  [870, 287],
+  // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
+  [667, 375],
+  [667, 331],
+  [375, 667],
+  [375, 553],
+] as const;
+
 // Fonts differ between devices, so the layout needs room for wider text.
 for (const text of ["normal", "wide"]) {
   test(`controls and readouts fit on the screen in both orientations, ${text} text`, async ({ page }) => {
@@ -118,38 +156,39 @@ for (const text of ["normal", "wide"]) {
     await finger(page, "stick", "pointerdown", 100, 300, 9);
     await finger(page, "stick", "pointerup", 100, 300, 9);
     await page.getByRole("button", { name: "Rays" }).click();
-    // 870x287 is a recent iPhone held sideways in Safari with its tab bar.
-  // The smallest is an iPhone 6, also with Safari's bars taking part of its height.
-    for (const [width, height] of [[844, 390], [390, 844], [667, 375], [667, 331], [870, 287], [375, 667], [375, 553], [1180, 820]] as const) {
+
+    const parts = ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"];
+    for (const [width, height] of SCREENS) {
       await page.setViewportSize({ width, height });
-      for (const name of ["lap", "speed", "rays", "senses", "camera", "restart", "map", "gas", "brake", "base"]) {
-        const box = await page.locator(`[data-${name}]`).boundingBox();
-      if (name === "senses" && !box) continue; // Hidden on a low screen while a message shows.
-      if (!box) throw new Error(`${name} is missing`);
-        const where = `${name} at ${width}x${height}`;
-        expect(box.x, where).toBeGreaterThanOrEqual(0);
-        expect(box.y, where).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width, where).toBeLessThanOrEqual(width);
-        expect(box.y + box.height, where).toBeLessThanOrEqual(height);
+      const { message, ...boxes } = await measure(page, width, [...parts, "message"]);
+      const screen = `at ${width}x${height}`;
+
+      // On a low screen the readings give way to the message.
+      const expected = height < 320 ? parts.filter((name) => name !== "senses") : parts;
+      expect(Object.keys(boxes), screen).toEqual(expected);
+      for (const [name, box] of Object.entries(boxes)) {
+        expect(box.left, `${name} ${screen}`).toBeGreaterThanOrEqual(0);
+        expect(box.top, `${name} ${screen}`).toBeGreaterThanOrEqual(0);
+        expect(box.right, `${name} ${screen}`).toBeLessThanOrEqual(width);
+        expect(box.bottom, `${name} ${screen}`).toBeLessThanOrEqual(height);
       }
-      const map = (await page.locator("[data-map]").boundingBox())!;
-    const gas = (await page.locator("[data-gas]").boundingBox())!;
-    expect(map.y + map.height, `map covers gas at ${width}x${height}`).toBeLessThanOrEqual(gas.y);
-    const senses = await page.locator("[data-senses]").boundingBox();
-    const base = (await page.locator("[data-base]").boundingBox())!;
-    if (senses) expect(senses.y + senses.height, `senses cover the stick at ${width}x${height}`).toBeLessThanOrEqual(base.y);
-    // The first thing a player reads must not cover a button or the map.
-      const message = (await page.locator("[data-message]").boundingBox())!;
+
+      const { map, gas, senses, base } = boxes;
+      expect(map!.bottom, `map covers gas ${screen}`).toBeLessThanOrEqual(gas!.top);
+      if (senses) {
+        expect(senses.bottom, `senses cover the stick ${screen}`).toBeLessThanOrEqual(base!.top);
+      }
+
+      // The first thing a player reads must not cover a button or the map.
       for (const name of ["rays", "camera", "restart", "map", "gas", "brake", "base", "senses"]) {
-        const box = await page.locator(`[data-${name}]`).boundingBox();
-      if (name === "senses" && !box) continue; // Hidden on a low screen while a message shows.
-      if (!box) throw new Error(`${name} is missing`);
+        const box = boxes[name];
+        if (!box) continue;
         const apart =
-          box.x >= message.x + message.width ||
-          box.x + box.width <= message.x ||
-          box.y >= message.y + message.height ||
-          box.y + box.height <= message.y;
-        expect(apart, `message covers ${name} at ${width}x${height}`).toBe(true);
+          box.left >= message!.right ||
+          box.right <= message!.left ||
+          box.top >= message!.bottom ||
+          box.bottom <= message!.top;
+        expect(apart, `message covers ${name} ${screen}`).toBe(true);
       }
     }
   });
