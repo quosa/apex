@@ -1,5 +1,5 @@
 //! Browser binding. Translation only; behaviour belongs in `apex-sim`.
-use apex_sim::{Action, CarSpec, Status, Track, World};
+use apex_sim::{Action, CarSpec, Crowd, Policy, Status, Track, World};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(js_name = simVersion)]
@@ -92,21 +92,7 @@ impl Game {
 
     /// For each car: x, y, heading, steering angle, speed, share of grip in use, 1 if crashed.
     pub fn cars(&self) -> Vec<f64> {
-        let fields = |car: &apex_sim::Car| {
-            let state = &car.state;
-            let crashed = f64::from(car.status == Status::Crashed);
-            let grip = state.grip_used(&car.spec);
-            [
-                state.x,
-                state.y,
-                state.heading,
-                state.steer,
-                state.speed,
-                grip,
-                crashed,
-            ]
-        };
-        self.world.cars().iter().flat_map(fields).collect()
+        fields(&self.world)
     }
 
     /// Ticks taken by each lap the player finished.
@@ -170,6 +156,72 @@ impl Game {
     pub fn car_size(&self) -> Vec<f64> {
         let spec = &self.world.cars()[0].spec;
         vec![spec.length, spec.width, spec.wheelbase]
+    }
+}
+
+fn fields(world: &World) -> Vec<f64> {
+    let fields = |car: &apex_sim::Car| {
+        let state = &car.state;
+        let crashed = f64::from(car.status == Status::Crashed);
+        let grip = state.grip_used(&car.spec);
+        [
+            state.x,
+            state.y,
+            state.heading,
+            state.steer,
+            state.speed,
+            grip,
+            crashed,
+        ]
+    };
+    world.cars().iter().flat_map(fields).collect()
+}
+
+/// Many cars on the circuit that share one learned policy.
+#[wasm_bindgen]
+pub struct Swarm(Crowd);
+
+#[wasm_bindgen]
+impl Swarm {
+    #[wasm_bindgen(constructor)]
+    pub fn new(policy: Vec<f32>, cars: usize, seed: u32) -> Result<Self, JsError> {
+        let policy = Policy::new(policy).ok_or_else(|| JsError::new("not a valid policy"))?;
+        Ok(Self(Crowd::new(
+            Track::circuit(),
+            policy,
+            cars,
+            seed.into(),
+        )))
+    }
+
+    pub fn tick(&mut self) {
+        self.0.tick();
+    }
+
+    /// Whether every car has crashed or finished a lap, or it is not worth waiting for more.
+    pub fn over(&self) -> bool {
+        self.0.over()
+    }
+
+    pub fn now(&self) -> u32 {
+        self.0.world().now()
+    }
+
+    /// The same numbers for each car as `Game.cars`.
+    pub fn cars(&self) -> Vec<f64> {
+        fields(self.0.world())
+    }
+
+    /// How far each car got, as a share of a lap: 1 if it finished.
+    pub fn reached(&self) -> Vec<f64> {
+        self.0.reached()
+    }
+
+    /// Ticks of each car's first lap, or 0 if it has not finished one.
+    #[wasm_bindgen(js_name = firstLaps)]
+    pub fn first_laps(&self) -> Vec<u32> {
+        let first = |car: &apex_sim::Car| car.laps.first().copied().unwrap_or(0);
+        self.0.world().cars().iter().map(first).collect()
     }
 }
 

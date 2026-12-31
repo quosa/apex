@@ -345,6 +345,12 @@ button[aria-pressed="true"] {
   /* Clear of the buttons and the map above it. */
   .message {
     top: 55%;
+    max-width: 94vw;
+    padding: 1rem;
+  }
+
+  .message button {
+    padding: 0 0.75rem;
   }
 
   #app {
@@ -363,8 +369,21 @@ button[aria-pressed="true"] {
     top: auto;
     bottom: calc(var(--bottom) + 8.5rem);
     transform: translateX(-50%);
-    max-width: 94vw;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem;
+  }
+
+  /* So that three buttons fit in one row, and the message stays below the map. */
+  .message p,
+  .message button {
+    font-size: 0.875rem;
+  }
+
+  .message button {
+    padding: 0 0.5rem;
+  }
+
+  .message .choices {
+    gap: 0.25rem;
   }
 }
 
@@ -420,5 +439,143 @@ button[aria-pressed="true"] {
 
   .pedal.gas {
     height: 6.5rem;
+  }
+}
+
+/* The training screen */
+
+.learn {
+  position: absolute;
+  inset: var(--top) var(--right) var(--bottom) var(--left);
+  display: grid;
+  grid-template: "facts buttons" auto "view view" 1fr "stages stages" auto / 1fr auto;
+  gap: 0.5rem;
+  pointer-events: none;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.learn button {
+  pointer-events: auto;
+}
+
+.learn .buttons {
+  grid-area: buttons;
+  align-self: start;
+}
+
+.learn .buttons button {
+  font-size: 0.875rem;
+  padding: 0 0.75rem;
+}
+
+.facts {
+  grid-area: facts;
+  align-self: start;
+  justify-self: start;
+  display: grid;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--panel);
+}
+
+.facts strong {
+  font-size: 1.125rem;
+}
+
+.facts dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 0.75rem;
+  margin: 0.25rem 0 0;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+.view {
+  grid-area: view;
+  min-height: 0;
+}
+
+.stages {
+  grid-area: stages;
+  justify-self: center;
+  width: min(100%, 40rem);
+  padding: 0.4rem 0.4rem 0.2rem;
+  border-radius: 0.6rem;
+  background: var(--panel);
+}
+
+.stages p {
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+}
+
+/* Tall enough to hit with a thumb. The bar inside shows how far the cars got. */
+.bars button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.25rem 0 0.2rem;
+  border-radius: 0.4rem;
+  background: none;
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.bars .fill {
+  width: 70%;
+  height: calc(var(--reached) * 3.5rem + 2px);
+  border-radius: 0.2rem;
+  background: rgb(255 255 255 / 0.45);
+}
+
+.bars button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.16);
+  color: var(--accent);
+}
+
+.bars button[aria-pressed="true"] .fill {
+  background: var(--accent);
+}
+
+/* Phones held sideways: the track in the middle, with all the height. */
+@media (min-width: 30.01rem) and (max-height: 30rem) {
+  .learn {
+    grid-template: "facts view buttons" auto "facts view stages" 1fr / auto 1fr 19rem;
+  }
+
+  .learn .buttons {
+    justify-self: end;
+  }
+
+  .stages {
+    align-self: end;
+  }
+}
+
+/* An iPhone 6 held sideways is too narrow for three columns. */
+@media (min-width: 30.01rem) and (max-width: 50rem) and (max-height: 30rem) {
+  .learn {
+    grid-template: "view buttons" auto "view facts" auto "view stages" 1fr / 1fr 19rem;
+  }
+
+  .facts {
+    justify-self: end;
   }
 }

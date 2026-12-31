@@ -86,8 +86,17 @@ impl World {
     /// A single car on the centreline at `point`, already moving at `speed`. Its laps
     /// count from there.
     pub fn rolling(track: impl Into<Arc<Track>>, spec: CarSpec, point: usize, speed: f64) -> Self {
-        let track = track.into();
-        let cars = vec![Car::on_centreline(&track, spec, point, speed)];
+        Self::with_cars(track.into(), spec, point, speed, 1)
+    }
+
+    /// `count` cars, all standing in the same place on the start line. They drive through
+    /// each other.
+    pub fn crowd(track: impl Into<Arc<Track>>, spec: CarSpec, count: usize) -> Self {
+        Self::with_cars(track.into(), spec, 0, 0.0, count)
+    }
+
+    fn with_cars(track: Arc<Track>, spec: CarSpec, point: usize, speed: f64, count: usize) -> Self {
+        let cars = vec![Car::on_centreline(&track, spec, point, speed); count];
         Self {
             track,
             cars,

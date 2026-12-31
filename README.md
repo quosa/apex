@@ -4,7 +4,7 @@ A top-down 2D racing game whose cars learn to drive. Each car sees the track thr
 
 One Rust simulation is compiled twice: to native code for training in PyTorch, and to WebAssembly for the browser game.
 
-**Status:** you can race the lap times of a simple rule-based driver on random tracks, and Python can drive hundreds of cars at once to train on (milestone 4). No car has learned anything yet. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
+**Status:** cars learn to drive the circuit from nothing in about a minute and a half, and you can watch them do it (milestone 5). So far they only know that one track. See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
 
 ## Play
 
@@ -32,6 +32,7 @@ just setup
 cd web && npx playwright install chromium && cd ..
 just test
 just eval   # scores the rule-based driver on the 100 test tracks
+just train  # trains on the circuit with three seeds; downloads PyTorch the first time
 just dev    # also prints an address to open on a phone on the same network
 ```
 

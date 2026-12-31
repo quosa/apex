@@ -1,0 +1,72 @@
+import csv
+import sys
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch", reason="PyTorch is only installed for training")
+sys.path.insert(0, str(Path(__file__).parent))
+
+import apex_sim  # noqa: E402
+import numpy as np  # noqa: E402
+import ppo  # noqa: E402
+
+
+def test_advantages_match_a_calculation_by_hand():
+    # One car, three decisions. The attempt ends after the second.
+    column = lambda *numbers: torch.tensor(numbers)[:, None]  # noqa: E731
+    result = ppo.advantages(
+        column(1.0, 2.0, 3.0), column(0.5, 0.25, 1.0), column(0.0, 1.0, 0.0), torch.tensor([4.0])
+    )
+    third = 3 + 0.99 * 4 - 1
+    second = 2 - 0.25  # nothing from the next attempt
+    first = 1 + 0.99 * 0.25 - 0.5 + 0.99 * 0.95 * second
+    assert result.flatten().tolist() == pytest.approx([first, second, third])
+
+
+class ParkedGym:
+    """One car that never moves. It crashes or times out at the first decision."""
+
+    def __init__(self, crashed):
+        self.crashed = np.array([crashed])
+
+    def observe(self):
+        return np.zeros((1, 16), np.float32)
+
+    def step(self, _):
+        return np.zeros(1, np.float32), self.crashed, ~self.crashed
+
+    def reset(self, _):
+        pass
+
+
+def test_a_time_out_is_owed_the_expected_reward_and_a_crash_is_not():
+    torch.manual_seed(0)
+    learner = ppo.Learner()
+    with torch.no_grad():
+        learner.value[-1].bias.fill_(2.0)  # with nothing in sight it expects 2
+    rewards = {crashed: ppo.drive(ParkedGym(crashed), learner)[1] for crashed in (True, False)}
+    assert rewards[True] == pytest.approx(-5)
+    assert rewards[False] == pytest.approx(0.99 * 2)
+
+
+def test_rust_and_pytorch_drive_the_same():
+    torch.manual_seed(1)
+    learner = ppo.Learner()
+    with torch.no_grad():
+        learner.drive[-1].weight.mul_(100)  # a new network answers almost 0 to everything
+    seen = np.concatenate([apex_sim.Gym([None, 5], 500, seed).observe() for seed in range(2)])
+    ours = learner.drive(torch.from_numpy(seen)).detach().numpy()
+    assert np.abs(ours).max() > 0.3
+    assert np.abs(apex_sim.policy_mean(learner.policy(), seen) - ours).max() < 1e-5
+
+
+def test_a_short_training_repeats_exactly(tmp_path):
+    torch.set_num_threads(1)
+    for name in ("a", "b"):
+        ppo.train(3, 2 * ppo.CARS * ppo.DECISIONS, tmp_path / name)
+    first, second = (np.load(tmp_path / name / "policies.npy") for name in ("a", "b"))
+    assert first.shape[0] == 3 and np.array_equal(first, second)
+    assert not np.array_equal(first[0], first[-1])
+    rows = list(csv.DictReader(open(tmp_path / "a" / "log.csv")))
+    assert [int(row["decisions"]) for row in rows] == [0, 32768, 65536]

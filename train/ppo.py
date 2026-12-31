@@ -1,0 +1,210 @@
+"""Teaches cars to drive with PPO (proximal policy optimisation).
+
+  just train                 trains on the circuit with seeds 0, 1 and 2
+  python train/ppo.py 0      one seed
+
+256 cars drive at the same time and share one network, the policy. In every update each
+car makes 128 decisions. What led to more reward than expected becomes more likely, and
+what led to less becomes less likely.
+
+Everything goes to runs/<name>/: log.csv, one row per update, and policies.npy, the policy
+before each update and after the last. The scoring comes from eval/, which knows nothing
+about the training.
+"""
+
+import argparse
+import csv
+import sys
+import time
+from pathlib import Path
+
+import apex_sim
+import numpy as np
+import torch
+from torch import nn
+from torch.distributions import Normal
+
+ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(ROOT / "eval"))
+from evaluate import evaluate  # noqa: E402
+
+CIRCUIT = [None]
+
+CARS = 256
+DECISIONS = 128  # per car and update
+PASSES = 6
+MINIBATCH = 4096
+LEARNING_RATE = 3e-4  # falls in a straight line to 0
+DISCOUNT = 0.99
+GAE_LAMBDA = 0.95
+CLIP = 0.2
+ENTROPY_BONUS = 0.003
+FIRST_LOG_STD = -0.5
+
+METRES_PER_REWARD = 3.3
+CRASH_PENALTY = 5.0
+SCORED_CARS = 64
+
+
+def network(outputs: int, last_gain: float) -> nn.Sequential:
+    sizes = [(16, 64, 2**0.5), (64, 64, 2**0.5), (64, outputs, last_gain)]
+    layers = []
+    for inputs, outs, gain in sizes:
+        layer = nn.Linear(inputs, outs)
+        nn.init.orthogonal_(layer.weight, gain)
+        nn.init.zeros_(layer.bias)
+        layers += [layer, nn.Tanh()]
+    return nn.Sequential(*layers[:-1])
+
+
+class Learner(nn.Module):
+    """Two separate networks: one drives, the other estimates the reward still to come."""
+
+    def __init__(self):
+        super().__init__()
+        self.drive = network(2, last_gain=0.01)
+        self.value = network(1, last_gain=1.0)
+        self.log_std = nn.Parameter(torch.full((2,), FIRST_LOG_STD))
+
+    def actions(self, seen: torch.Tensor) -> Normal:
+        return Normal(self.drive(seen), self.log_std.exp())
+
+    def values(self, seen: torch.Tensor) -> torch.Tensor:
+        return self.value(seen).squeeze(-1)
+
+    def policy(self) -> np.ndarray:
+        """The driving part as one flat list, in the order crates/sim/src/policy.rs reads."""
+        numbers = [p.detach().flatten() for p in (*self.drive.parameters(), self.log_std)]
+        return torch.cat(numbers).numpy().copy()
+
+
+def advantages(rewards, values, ended, last_value):
+    """How much better each decision turned out than expected (GAE).
+
+    All arguments have one row per decision and one column per car. Nothing flows back
+    over the end of an attempt.
+    """
+    result = torch.zeros_like(rewards)
+    following, after = last_value, torch.zeros_like(last_value)
+    for t in reversed(range(len(rewards))):
+        going_on = 1 - ended[t]
+        surprise = rewards[t] + DISCOUNT * going_on * following - values[t]
+        after = surprise + DISCOUNT * GAE_LAMBDA * going_on * after
+        result[t], following = after, values[t]
+    return result
+
+
+@torch.no_grad()
+def drive(gym, learner):
+    """Lets every car make DECISIONS decisions. Returns the batch PPO learns from."""
+    steps = []
+    seen = torch.from_numpy(gym.observe())
+    for _ in range(DECISIONS):
+        choice = learner.actions(seen)
+        action = choice.sample()
+        progress, crashed, timed_out = gym.step(action.numpy())
+        reward = torch.from_numpy(progress / METRES_PER_REWARD - CRASH_PENALTY * crashed).float()
+        # A crash ends the reward. A time-out only ends the attempt: the car would have
+        # driven on, so it is owed the reward that was still expected.
+        if timed_out.any():
+            expected = learner.values(torch.from_numpy(gym.observe()))
+            reward += DISCOUNT * expected * torch.from_numpy(timed_out)
+        ended = crashed | timed_out
+        steps.append(
+            (seen, action, choice.log_prob(action).sum(-1), learner.values(seen), reward,
+             torch.from_numpy(ended).float())
+        )  # fmt: skip
+        gym.reset(ended)
+        seen = torch.from_numpy(gym.observe())
+
+    seen_all, actions, log_probs, values, rewards, ended = map(torch.stack, zip(*steps))
+    better = advantages(rewards, values, ended, learner.values(seen))
+    batch = [seen_all, actions, log_probs, better, better + values]
+    return [part.flatten(0, 1) for part in batch], rewards.mean().item()
+
+
+def improve(learner, optimiser, batch):
+    """One PPO update: several passes over the same decisions, in random order."""
+    seen, actions, old_log_probs, better, returns = batch
+    for _ in range(PASSES):
+        for pick in torch.randperm(len(seen)).split(MINIBATCH):
+            choice = learner.actions(seen[pick])
+            ratio = (choice.log_prob(actions[pick]).sum(-1) - old_log_probs[pick]).exp()
+            gain = (better[pick] - better[pick].mean()) / (better[pick].std() + 1e-8)
+            # The clip removes the reward for moving far from the policy that drove.
+            drive_loss = -torch.min(ratio * gain, ratio.clamp(1 - CLIP, 1 + CLIP) * gain).mean()
+            value_loss = 0.5 * (learner.values(seen[pick]) - returns[pick]).square().mean()
+            entropy = choice.entropy().sum(-1).mean()
+
+            optimiser.zero_grad()
+            (drive_loss + value_loss - ENTROPY_BONUS * entropy).backward()
+            nn.utils.clip_grad_norm_(learner.parameters(), 0.5)
+            optimiser.step()
+
+
+@torch.no_grad()
+def score(learner, track):
+    """From a standing start: the driver at its best, and 64 cars that vary as in training."""
+    best = evaluate(lambda seen: learner.drive(torch.from_numpy(seen)).numpy(), [track])
+    noise = torch.Generator().manual_seed(0)  # apart from the training's random numbers
+
+    def varied(seen):
+        mean = learner.drive(torch.from_numpy(seen))
+        return (mean + learner.log_std.exp() * torch.randn(mean.shape, generator=noise)).numpy()
+
+    crowd = evaluate(varied, [track] * SCORED_CARS)
+    return {
+        "lap_time": round(float(best.seconds[0]), 3) if best.finished[0] else "",
+        "laps_driven": round(float(best.laps_driven[0]), 3),
+        "crowd_finished": round(float(crowd.finished.mean()), 3),
+        "crowd_laps_driven": round(float(crowd.laps_driven.mean()), 3),
+    }
+
+
+def train(seed: int, decisions: int, folder: Path, tracks=CIRCUIT):
+    torch.manual_seed(seed)
+    gym = apex_sim.Gym(tracks, cars=CARS, seed=seed)
+    learner = Learner()
+    optimiser = torch.optim.Adam(learner.parameters(), LEARNING_RATE, eps=1e-5)
+    updates = decisions // (CARS * DECISIONS)
+
+    folder.mkdir(parents=True, exist_ok=True)
+    policies = [learner.policy()]
+    started = time.perf_counter()
+    with open(folder / "log.csv", "w", newline="") as file:
+        log = None
+        for update in range(updates + 1):
+            row = {
+                "update": update,
+                "decisions": update * CARS * DECISIONS,
+                "seconds": round(time.perf_counter() - started, 1),
+                **score(learner, tracks[0]),
+                "spread": round(learner.log_std.exp().mean().item(), 3),
+                "reward": "",
+            }
+            if update < updates:
+                for group in optimiser.param_groups:
+                    group["lr"] = LEARNING_RATE * (1 - update / updates)
+                batch, reward = drive(gym, learner)
+                row["reward"] = round(reward, 4)
+                improve(learner, optimiser, batch)
+                policies.append(learner.policy())
+            if log is None:
+                log = csv.DictWriter(file, row)
+                log.writeheader()
+            log.writerow(row)
+            file.flush()
+            if update % 10 == 0 or update == updates:
+                print(f"seed {seed}", row, flush=True)
+    np.save(folder / "policies.npy", np.stack(policies))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("seed", type=int)
+    parser.add_argument("--decisions", type=int, default=3_000_000)
+    parser.add_argument("--name", default="circuit")
+    args = parser.parse_args()
+    # The network is tiny. More threads only wait for each other.
+    torch.set_num_threads(1)
+    train(args.seed, args.decisions, ROOT / "runs" / f"{args.name}-{args.seed}")

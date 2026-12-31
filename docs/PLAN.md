@@ -143,6 +143,10 @@ Expose a batched `reset`, `step` and `observe` to Python. Write the evaluation s
 
 Add PPO and the reward, and train on a single track. Log finish rate, lap time and reward to a CSV file.
 
+Add a screen that shows the progress: a crowd of cars drives with the policy from each stage of the training, from the first attempts to the first full lap, then a few stages that show the speed improving.
+
+*Changed during the project:* the network's forward pass in Rust and the view of early and late checkpoints were planned for step 7. They moved here because the project owner wanted to see the cars' progress as they learn.
+
 **Done when** three different seeds each finish the training track.
 
 ### 6. Drive any track
@@ -153,7 +157,7 @@ Train on 300 random tracks, about half of them reversed, for 9 million decisions
 
 ### 7. The brain in the browser
 
-Export `policy.json` and run it in the Rust core. Add two screens: a "generations" view with early and late checkpoints driving together, and a ghost race against you.
+Export the step 6 policy to the browser and add a ghost race against you. The Rust forward pass and the view of the training stages already came in step 5.
 
 **Done when** Rust and PyTorch outputs agree within 0.00001 on 1,000 recorded observations, and browser lap times match the evaluation script.
 

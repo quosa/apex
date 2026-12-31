@@ -2,7 +2,7 @@ import version from "../../../version.json";
 import { keyboard } from "../input/keyboard";
 import { touch } from "../input/touch";
 import type { Controls } from "../input/types";
-import { startLoop } from "../loop";
+import { clock, startLoop } from "../loop";
 import { Camera, type Screen, wrap } from "../render/camera";
 import { drawCar } from "../render/car";
 import { Marks } from "../render/marks";
@@ -79,6 +79,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     find("new-track").hidden = phase === "paused";
     find("circuit").hidden = phase === "paused" || seed === null;
     find("watch").hidden = phase === "paused";
+    find("learn").hidden = phase !== "ready" || seed !== null;
     app.dataset.phase = phase;
     find("watching").hidden = !botDrives || phase !== "driving";
   }
@@ -147,11 +148,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
     showTimes();
   }
 
-  const time = (ticks: number) => {
-    const seconds = ticks / sim.ticksPerSecond;
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
-  };
+  const time = (ticks: number) => clock(ticks / sim.ticksPerSecond);
   const showTimes = () => {
     find("best").textContent = best === null ? "–" : time(best);
     find("best").classList.toggle("beaten", best !== null && botLap !== null && best < botLap);
@@ -217,6 +214,7 @@ export function driveScreen(app: HTMLElement, sim: Sim) {
   find("restart").addEventListener("click", () => restart());
   find("resume").addEventListener("click", () => setPhase("driving"));
   find("watch").addEventListener("click", () => restart(true));
+  find("learn").addEventListener("click", () => (location.hash = "learn"));
   find("take-over").addEventListener("click", () => restart());
   find("new-track").addEventListener("click", newTrack);
   find("circuit").addEventListener("click", () => chooseTrack(null));
