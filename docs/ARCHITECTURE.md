@@ -16,7 +16,7 @@
 
 Whoever drives a car produces the same thing: an `Action { steer, pedal }`, both in -1..1, 15 times a second. A thumb, the rule-based driver, a neural network and a recorded replay all enter through `set_action`. Nothing else in the core knows who is driving.
 
-- **`World` always holds a list of cars**, even when there is one. Milestone 8 adds contact between them and milestone 9 adds a grid.
+- **`World` always holds a list of cars**, even when there is one. In `World::race` they start on a grid, and see and touch each other. In `World::crowd`, the training screen, they do not.
 - **`CarSpec` belongs to each car.** Power and grip are data, so the ±20% variation in milestone 9 needs no new physics.
 - **A generated track is just its seed**, a 32-bit number. The page offers 1 to 9999, and the test tracks are 1000000 to 1000099. Corners are measured between neighbouring road segments; the prototype measured smoothed tangents, which let corners down to 6 m radius past its 10 m limit.
 - **A replay is the track plus the actions.** Ghosts, regression tests and the native/wasm check all use it. The network itself runs in the browser since milestone 5, so that the training screen can show real cars.
@@ -38,8 +38,17 @@ State is `f64`. Actions, observations and network weights are `f32`, because tha
 | 4 Gym | `track/grid.rs`: fast rays | `sim-py/src/gym.rs`: a batch of Worlds stepped in parallel, `eval/evaluate.py` |
 | 5, 6 Learning | `policy.rs`: forward pass, `crowd.rs`: many cars with one policy | `train/`, `web/src/screens/learn.ts` |
 | 7 Ghost race | none | `web/src/race.ts` |
-| 8 Pack | `contact.rs`, 42-number observation | `train/`: league |
-| 9 Race | `race.rs`: laps, standings, grid | web: race and spectator screens |
+| 8 Pack | `contact.rs`, 42-number observation, `race.rs`: grid, laps, order | `sim-py/src/pack.rs`, `train/pack.py`, `web/src/screens/pack.ts` |
+| 9 Race | variation in power and grip | web: a slot for the player, standings |
+
+## Cars around you
+
+The observation has 42 numbers: the 16 of the earlier milestones, then for each of the 13 rays how near the nearest car is (0 for none within 60 m) and how fast it closes in. Rays still measure the road through other cars.
+
+- **Solo drivers stay valid.** `Policy` takes 42 inputs or the first 16, so the driver of milestone 6 can race without seeing anyone.
+- **The car to blame takes the whole hit.** The one that did more to close the gap is moved out of the other and loses the speed. The other drives on as if nothing happened. A shared hit rewarded pushing and punished careful drivers; see `runs/LOG.md`.
+- **Bumps are counted per car**, as caused and suffered. Touches slower than 0.5 m/s do not count, and neither does the same pair again within half a second.
+- **Crashed cars are out of the race.** Nobody sees or hits them.
 
 ## The gym
 
@@ -57,6 +66,8 @@ gym.reset(crashed | timed_out)
 - **The reward belongs to `train/`.** The gym only reports metres of progress.
 - **It refuses the test tracks.** Only `Gym.lineup`, which scoring uses, accepts them.
 
+`apex_sim.PackGym` does the same for packs of 8 cars. Python drives the learners; the rivals are policies that run inside Rust. `apex_sim.drive_races` runs whole races between policies, for scoring.
+
 Rays were nearly all of the cost. `Track::cast` walks an 8 m grid and only tests the edges in the cells it passes. A test checks that it returns exactly the same distances as `Track::cast_all`, which tests every edge. On four cores, 256 cars make about 600,000 decisions a second.
 
 ## Training
@@ -65,12 +76,15 @@ Rays were nearly all of the cost. `Track::cast` walks an 8 m grid and only tests
 train/ppo.py       PPO, all of it; the circuit is track `None`
 train/judge.py     picks the best moment of each run, judges it on the test tracks
 train/stages.py    picks moments of a run for the training screen
+train/pack.py      teaches the driver for any track to race seven others, with PPO from ppo.py
+train/judge_pack.py  picks the best moment of each pack run, judges it on the test tracks
 runs/LOG.md        what was tried and what came out; the rest of runs/ is not in git
 ```
 
 - `runs/<name>/policies.npy` holds the policy before each update, as the flat list that `policy.rs` reads.
 - `web/public/learning.json` holds the stages on the training screen: a few up to the first laps, then a few that show the speed. The cars there are a fresh run with those policies, on any track, not a recording. A browser test checks that they do exactly what they did natively.
 - `web/public/driver.json` is the driver for any track. pytest scores it on the 100 test tracks, without PyTorch.
+- `web/public/pack.json` is the driver that learned to race, and `fixtures/pack_race.json` one of its races. pytest races it against the solo driver on the test tracks, and a browser test repeats the recorded race.
 - `fixtures/driver_laps.json` holds its laps on those tracks, written by `judge.py`. pytest and the browser tests both check them.
 - `fixtures/learned.json` holds the last policy of three seeds of milestone 5. A test drives each round the circuit.
 - **Three sets of tracks.** 300 to train on (20001 to 20300), 1,000 to choose settings and the moment (30001 to 31000), and the 100 test tracks, which choose nothing.
@@ -88,7 +102,8 @@ web/src
   race.ts          the ghost: the learned driver in its own game, and the gap in time
   input/           keyboard and touch, both produce { stick, pedal }
   render/          camera and draw functions: track, car, marks, minimap, rays
-  screens/         drive.ts, and learn.ts at #learn: the stages of the training
+  screens/         drive.ts, learn.ts at #learn: the stages of the training,
+                   and pack.ts at #pack: 8 cars race, two drivers against each other
 ```
 
 TypeScript draws, reads input and shows text. It never computes physics or an observation. Adding a debug overlay means adding a draw function; adding a mode means adding a screen.

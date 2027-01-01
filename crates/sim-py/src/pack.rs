@@ -36,9 +36,13 @@ impl Pack {
             self.drivers.swap(car, pick(car + 1));
         }
         self.decisions = 0;
+        let from_the_grid = pick(2) == 0;
         let mut place = self.rng.uniform(0.0, track.length);
         let speed = self.rng.uniform(0.0, MAX_START_SPEED);
         self.world = World::race(track, &vec![CarSpec::default(); PACK]);
+        if from_the_grid {
+            return;
+        }
         for car in 0..PACK {
             let side = self.rng.uniform(-3.5, 3.5);
             self.world.place(car, place, side, speed);
@@ -81,7 +85,8 @@ struct Outcome {
     bumps: f32,
 }
 
-/// Packs of 8 cars. In each, `learners` cars are driven from Python, and have one row in
+/// Packs of 8 cars. Half of them start like a race, from the grid, the others somewhere on
+/// the track and already moving. In each, `learners` cars are driven from Python, and have one row in
 /// all arrays. Rivals, picked at random at every start, drive the others.
 #[pyclass]
 pub struct PackGym {
@@ -103,7 +108,7 @@ type StepArrays<'py> = (
 #[pymethods]
 impl PackGym {
     #[new]
-    #[pyo3(signature = (seeds, packs, learners, rivals, seed, limit = 900))]
+    #[pyo3(signature = (seeds, packs, learners, rivals, seed, limit = 450))]
     fn new(
         seeds: Vec<Option<u32>>,
         packs: usize,

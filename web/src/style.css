@@ -588,7 +588,7 @@ button[aria-pressed="true"] {
 
 .facts td,
 .facts thead th {
-  padding-left: 0.75rem;
+  padding-left: 0.5rem;
   text-align: right;
 }
 

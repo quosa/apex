@@ -18,6 +18,7 @@ One Rust simulation is compiled twice: to native code for training in PyTorch, a
 | Show the car's rays | Rays button | V |
 | Race the bot or the learned driver, as a ghost | Ghost button | G |
 | Watch the learned driver | Watch AI button | I |
+| Watch 8 learned drivers race | AI race button | |
 | Watch the rule-based bot | | B |
 | New random track | Button before the start or after a crash | N |
 
@@ -35,6 +36,7 @@ cd web && npx playwright install chromium && cd ..
 just test
 just eval   # scores the rule-based driver on the 100 test tracks
 just train  # trains for any track with three seeds; downloads PyTorch the first time
+just train-pack  # teaches that driver to race in a pack, about 20 minutes
 just dev    # also prints an address to open on a phone on the same network
 ```
 
