@@ -127,7 +127,7 @@ fn the_observation_is_scaled_as_in_the_plan() {
     assert_eq!(seen[16..], [0.0; 26], "nobody else is there");
     assert_eq!(seen[6], 1.0, "nothing within range straight ahead");
     assert!((seen[12] - (6.0 / 100_f64.to_radians().sin() / 120.0) as f32).abs() < 1e-6);
-    assert_eq!(seen[13..], [0.5, -0.5, 1.0]);
+    assert_eq!(seen[13..16], [0.5, -0.5, 1.0]);
 
     let slow = CarState {
         speed: 5.0,

@@ -170,6 +170,8 @@ Add a ghost race against the step 6 driver. The Rust forward pass and the view o
 
 **Done when** in 8-car races on the test tracks, it beats the step 6 policy in at least 70% of races and causes less contact. These are starting targets; this step was not prototyped.
 
+**Result:** less contact by far, 3 bumps per race against 46, but it wins 65.5% of races, not 70%. The cars are equally fast, so the starting grid decides most races. Details are in `runs/LOG.md`.
+
 ### 9. The AI race
 
 Add a starting grid, three laps, live standings, a spectator camera and a slot for you. Vary engine power and grip by ±20% during training, then use those same settings for difficulty and to give each car its own character.

@@ -31,7 +31,6 @@ DECISIONS = 27_000_000
 WARM_UP = 10  # updates in which only the value network learns; the driver has none
 NEW_RIVAL_EVERY = 60  # updates
 SCORE_EVERY = 75
-FIRST_AGAIN = 0  # times the first driver is added with every new rival
 
 PLACE_REWARD = 3.0  # for each car passed, and taken off for each that passes
 BUMP_PENALTY = 3.0  # for the car that is to blame
@@ -133,8 +132,7 @@ def train(seed: int, decisions: int, folder: Path):
                 improve(learner, optimiser, batch)
                 policies.append(learner.policy())
                 if update and update % NEW_RIVAL_EVERY == 0:
-                    for rival in [policies[-1].tolist()] + [first] * FIRST_AGAIN:
-                        gym.add_rival(rival)
+                    gym.add_rival(policies[-1].tolist())
             if log is None:
                 log = csv.DictWriter(file, [*row, *scores])
                 log.writeheader()

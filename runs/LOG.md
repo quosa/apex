@@ -2,6 +2,58 @@
 
 One entry per experiment, newest first. Lap times are from a standing start, driven by the Rust build without variation.
 
+## Milestone 8: racing in a pack
+
+`just train-pack`: the driver of milestone 6 with 26 new inputs, 27M decisions, 3 points for each car passed, 3 off for each bump it is to blame for. Half of the packs start from the grid. In a race 4 cars of one driver meet 4 of the other over 3 laps, twice on each track with the grid swapped. The better average place wins. The opponent is the driver of milestone 6.
+
+The moment of each run was chosen on 100 check tracks. Then 200 other check tracks, and one look at the 100 test tracks:
+
+| Seed | Update | Won when chosen | Won, other check tracks | Won, test tracks | Bumps caused per race | Out of the race |
+| --- | --- | --- | --- | --- | --- | --- |
+| **0** | 636 | 71.8% | 64.4% | 65.5% | 3.1, rivals 46.3 | 2%, rivals 28% |
+| 1 | 823 | 65.7% | 63.6% | 70.3% | 3.6, rivals 48.9 | 2%, rivals 27% |
+| 2 | 748 | 71.5% | 64.9% | 67.7% | 4.2, rivals 42.9 | 3%, rivals 30% |
+
+**The target of 70% of races is missed.** Seed 0 was best when choosing, so it is the driver in the game, with 65.5%. Seed 1 passes on the test tracks, but picking it for that would be choosing by the test tracks. The other target, less contact, is met by a wide margin.
+
+- **The grid decides most races.** With the better places on the grid (1, 3, 5, 7) the new driver wins 92 to 99% of races, from the others 30 to 38%. The cars are equally fast and the road is narrow: in races of three earlier runs there were 0.1 to 0.6 passes per race.
+- **It wins by staying on the road.** Rivals bump into others and leave the track, and the new driver does not. When no rival goes out, it wins 45 to 52%.
+
+What was tried, 3 seeds each. All are the last policy, without choosing a moment. The first block was judged on 60 check tracks, where chance is worth about 5 points, the second on 200 others:
+
+| Experiment | Decisions | Won | Bumps caused |
+| --- | --- | --- | --- |
+| Bump 3, place 0.5 | 9M | 60, 50, 57% | 13 to 14 |
+| Bump 3, place 3 | 9M | 58, 58, 53% | 12 to 13 |
+| The same, a crash costs 20, not 5 | 9M | 48, 46, 41% | 9 to 14 |
+| Bump 3, place 3 | 27M | 54, 66, 63% | 3 to 6 |
+| The same, bump 1 | 27M | 59, 59, 69% | 10 to 21 |
+| Bump 3, more rivals from milestone 6 | 27M | 66, 59, 55% | 3 to 5 |
+| | | | |
+| **Bump 3, place 3, half start from the grid** | 27M | 59, 64, 67% | 2 to 4 |
+| The same, bump 1 | 27M | 49, 66, 66% | 5 to 6 |
+| The same, place 10 | 27M | 60, 59, 62% | 2 to 4 |
+| The same, twice as long | 54M | 55, 49, 61% | 1 to 3 |
+
+- The row with a costly crash also had place 0.5.
+- **Starting from the grid cut crashes** from 3 to 10% to 1 to 2%, because most cars went out in the first lap. Those runs also restart every 30 s instead of 60 s.
+- **Training longer made it too careful.** It caused fewer bumps, and passed less.
+- The chosen recipe is ahead of the next by about 3 points on average, which is within chance.
+
+**The contact rule was changed on the way.** At first both cars shared the hit. Then a penalty for bumps gave careful drivers who lost: they were pushed off the road by those who did not care.
+
+| Shared hit, 9M decisions | Won | Bumps caused, rivals |
+| --- | --- | --- |
+| Bump 0.5, place 0.5 | 59, 50, 51% | 36, 40 |
+| Bump 3, place 0.5 | 24, 22, 25% | 14 to 19, 48 |
+| Bump 3, place 3 | 16, 40, 31% | not noted |
+
+Now the car that did more to close the gap takes the whole hit, and the other drives on. The same bump 3 drivers then won 50, 58 and 57% without any new training.
+
+```text
+python train/judge_pack.py runs/pack-0 runs/pack-1 runs/pack-2
+```
+
 ## Milestone 6: any track, 9 million decisions
 
 `just train`: 300 random tracks, 9M decisions, steering cost 0.15. The moment is the fastest that finishes at least 99.5% of 1,000 check tracks. Then one look at the 100 test tracks:

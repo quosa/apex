@@ -4,7 +4,7 @@ A top-down 2D racing game whose cars learn to drive. Each car sees the track thr
 
 One Rust simulation is compiled twice: to native code for training in PyTorch, and to WebAssembly for the browser game.
 
-**Status:** one learned driver laps tracks it has never seen, about 24% faster than the rule-based bot, and you can race its ghost on any track (milestone 7). See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
+**Status:** one learned driver laps tracks it has never seen, about 24% faster than the rule-based bot, and you can race its ghost on any track (milestone 7). Milestone 8, racing in a pack, is playable but misses one of its two targets, see [the log](runs/LOG.md). See [the plan](docs/PLAN.md) for the ten milestones and [the architecture](docs/ARCHITECTURE.md) for how the code is organised.
 
 ## Play
 
